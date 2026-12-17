@@ -1,5 +1,7 @@
 #!/bin/bash
-uuid=`uuidgen`
+# 生成 Consul 的 ACL token（UUID）。没有 uuidgen 命令时直接退出，避免生成空 token
+uuid=`uuidgen 2>/dev/null` || { echo "未找到 uuidgen 命令，请先安装 util-linux / uuid-runtime 后重试"; exit 1; }
+[ -n "$uuid" ] || { echo "生成 UUID 失败"; exit 1; }
 echo ""
 read -p "请设置登录后羿运维平台的admin密码：" passwd
 if [ -z $passwd ]; then
@@ -182,7 +184,30 @@ spec:
               value: INFO
             - name: TZ
               value: Asia/Shanghai
+            # 可选配置，按需取消注释（含义见 install/docker-compose/tensuns_install_only.sh）：
+            # - name: sd_token
+            #   value: ''
+            # - name: consul_kv_cache_ttl
+            #   value: '5'
+            # - name: metrics_cache_ttl
+            #   value: '30'
+            # - name: cloud_api_concurrency
+            #   value: '8'
+            # - name: cors_origins
+            #   value: ''
+            # - name: audit_log
+            #   value: 'true'
           imagePullPolicy: Always
+          # 以非 root 用户运行（镜像内已创建 tensuns 用户）；定时任务的锁文件目录需要可写
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
       restartPolicy: Always
 ---
 kind: Service
