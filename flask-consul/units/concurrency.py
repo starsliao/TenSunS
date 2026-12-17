@@ -4,20 +4,22 @@
 查每个 Kafka 实例的 Topic 数量）。实例较多时，串行调用会明显拖慢同步速度。
 
 注意：
-- 并发数不宜过大，否则容易触发云厂商 API 的限流；可通过环境变量 cloud_api_concurrency 调整。
+- 并发数不宜过大，否则容易触发云厂商 API 的限流；
+  云资源同步代码使用的并发数由配置项 cloud_api_concurrency 控制（1~32，默认 8）。
 - 只用于「各项之间互不依赖」的场景。返回结果与输入顺序一一对应，与是否并发无关。
 - 某一项失败不会影响其它项：fn 抛出的异常按原样交给 on_error 处理（默认把异常返回）。
 """
-import os
 from concurrent.futures import ThreadPoolExecutor
+
+# 未显式指定并发数时使用的默认值。
+# 本模块是纯工具，不读取配置；需要受配置控制时由调用方传入
+# （例如 config.py 的 cloud_api_concurrency，云厂商同步代码就是这样做的）。
+DEFAULT_CONCURRENCY = 8
+MAX_CONCURRENCY = 32
 
 
 def _default_concurrency():
-    try:
-        value = int(os.environ.get('cloud_api_concurrency', '8') or 8)
-    except ValueError:
-        return 8
-    return max(1, min(value, 32))
+    return DEFAULT_CONCURRENCY
 
 
 def map_concurrent(fn, items, on_error=None, concurrency=None):
@@ -28,7 +30,7 @@ def map_concurrent(fn, items, on_error=None, concurrency=None):
     :param on_error: fn 抛出异常时的处理函数，接收 (item, 异常)，返回该项的结果；
                      为 None 时把异常对象本身作为该项的结果返回。
                      on_error 自己抛出的异常不会被吞掉：全部任务结束后重新抛出（见下）。
-    :param concurrency: 并发数，默认取环境变量 cloud_api_concurrency（8，范围 1~32）
+    :param concurrency: 并发数；不传时使用 DEFAULT_CONCURRENCY（8）
     :return: 与 items 顺序一一对应的结果列表
     :raises: on_error 重新抛出异常时，等待全部任务结束后抛出第一个这样的异常。
              需要让某类错误直接导致整体失败时，可以用这个方式。

@@ -46,7 +46,8 @@ def load_cloud_module(relative_path, *, consul_data, sync_module, extra_stubs=No
     fake_config = types.SimpleNamespace(
         consul_token='t', consul_url='http://consul:8500/v1', consul_kv_cache_ttl=ttl,
         vendors={'alicloud': '阿里云', 'huaweicloud': '华为云', 'tencent_cloud': '腾讯云', 'awscloud': 'AWS云'},
-        regions={'alicloud': {'cn-hangzhou': '华东1(杭州)'}, 'huaweicloud': {'cn-north-4': '华北-北京四'}})
+        regions={'alicloud': {'cn-hangzhou': '华东1(杭州)'}, 'huaweicloud': {'cn-north-4': '华北-北京四'}},
+        cloud_api_concurrency=8)
     # 被测模块在顶层 import 了整套云厂商 SDK；测试里不会真正调用它们，统一替换成桩，
     # 这样测试不依赖 SDK 是否安装，也不会有任何请求发到云端
     stubs, restore_sdks = sdk_stubs(CLOUD_SDK_PACKAGES)

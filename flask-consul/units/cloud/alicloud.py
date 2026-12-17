@@ -25,6 +25,7 @@ from units import consul_kv,consul_svc
 from units.cloud import sync_ecs,sync_rds,sync_redis,sync_kafka,sync_es,sync_lightserver,notify
 from units.config_log import *
 from units.concurrency import map_concurrent
+from config import cloud_api_concurrency
 
 def exp(account,collect_days,notify_days,notify_amount):
     logger.debug(f"=====【阿里云：余额与到期日统计开始：{account}】")
@@ -482,7 +483,8 @@ def es(account,region):
                 return None
 
             page_ids = list(dict.fromkeys(getattr(i,'instance_id',None) for i in result if getattr(i,'instance_id',None)))
-            detail_dict = dict(zip(page_ids, map_concurrent(_describe, page_ids, on_error=_describe_failed)))
+            detail_dict = dict(zip(page_ids, map_concurrent(_describe, page_ids, on_error=_describe_failed,
+                                                         concurrency=cloud_api_concurrency)))
 
             for i in result:
                 iid = getattr(i,'instance_id',None)

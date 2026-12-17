@@ -28,6 +28,7 @@ from units.cloud import notify
 from units.config_log import *
 from units import consul_kv,consul_svc
 from units.concurrency import map_concurrent
+from config import cloud_api_concurrency
 
 def exp(account,collect_days,notify_days,notify_amount):
     ak,sk = consul_kv.get_aksk('huaweicloud',account)
@@ -389,7 +390,8 @@ def kafka(account,region):
             return 0
 
         topic_ids = list(dict.fromkeys(i['instance_id'] for i in info if i.get('instance_id')))  # 去重并保持顺序
-        topicnum_dict = dict(zip(topic_ids, map_concurrent(_get_topicnum, topic_ids, on_error=_topicnum_failed)))
+        topicnum_dict = dict(zip(topic_ids, map_concurrent(_get_topicnum, topic_ids, on_error=_topicnum_failed,
+                                              concurrency=cloud_api_concurrency)))
 
         kafka_dict = {}
         for i in info:

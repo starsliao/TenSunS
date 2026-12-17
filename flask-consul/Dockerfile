@@ -1,7 +1,11 @@
-# ── 构建阶段：安装依赖 ──────────────────────────────────────────────────────────
 # 必须使用 glibc 基础镜像（slim），不能用 alpine：
 # 华为云 SDK 核心强制依赖 pymongo，而 pymongo 没有 musl wheel，在 alpine 上只能源码编译。
-FROM registry.cn-shenzhen.aliyuncs.com/starsl/python:3.14-slim AS builder
+# BASE_IMAGE 可在构建时覆盖，例如换成自己仓库里的同版本镜像：
+#   docker build --build-arg BASE_IMAGE=python:3.14-slim -t flask-consul .
+ARG BASE_IMAGE=registry.cn-shenzhen.aliyuncs.com/starsl/python:3.14-slim
+
+# ── 构建阶段：安装依赖 ──────────────────────────────────────────────────────────
+FROM ${BASE_IMAGE} AS builder
 
 # 固定 pip / setuptools 版本，避免基础镜像自带的版本过旧导致解析失败
 ARG PIP_VERSION=26.3.1
@@ -15,7 +19,7 @@ RUN python -m pip install --no-cache-dir --index-url ${PIP_INDEX} \
         -r /tmp/requirements.txt
 
 # ── 运行阶段：只带应用代码与已安装的依赖 ────────────────────────────────────────
-FROM registry.cn-shenzhen.aliyuncs.com/starsl/python:3.14-slim
+FROM ${BASE_IMAGE}
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

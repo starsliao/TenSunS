@@ -1,4 +1,5 @@
 import os
+import re
 
 
 def _env(name, default=''):
@@ -58,20 +59,62 @@ consul_kv_cache_ttl = _positive_seconds('consul_kv_cache_ttl', 5)
 metrics_cache_ttl = _positive_seconds('metrics_cache_ttl', 30)
 
 
+def _bounded_int(name, default, minimum, maximum):
+    """读取一个整数配置并限制在 [minimum, maximum] 内；非法值回退到默认值。"""
+    try:
+        value = int(_env(name, str(default)) or default)
+    except ValueError:
+        return default
+    return min(max(value, minimum), maximum)
+
+
+# 同步云资源时，逐个查询实例详情（如阿里云 ES 的 DescribeInstance、华为云 Kafka 的
+# ListInstanceTopics）的并发数。并发可以明显加快同步速度，但过大容易触发云厂商 API 的限流；
+# 实际并发数不会超过待查询的实例数。取值范围 1~32，设为 1 即串行。
+cloud_api_concurrency = _bounded_int('cloud_api_concurrency', 8, 1, 32)
+
+
 def check_required_config():
     """校验必填配置，返回错误信息列表；为空表示配置正确。"""
     errors = []
     if not consul_token:
         errors.append('未配置 consul_token（Consul 的 ACL token）')
+    elif _is_placeholder(consul_token):
+        errors.append('consul_token 还是安装脚本里的占位符，请改成真实的 Consul token')
     if not consul_url:
         errors.append('未配置 consul_url（Consul 的 HTTP API 地址）')
     elif not consul_url.lower().startswith(('http://', 'https://')):
         errors.append('consul_url 必须以 http:// 或 https:// 开头')
     elif not consul_url.rstrip('/').endswith('/v1'):
         errors.append('consul_url 必须以 /v1 结尾，例如 http://consul:8500/v1')
+    elif _is_placeholder_url(consul_url):
+        errors.append('consul_url 还是安装脚本里的占位符（x.x.x.x），请改成 Consul 的真实地址')
     if not admin_passwd:
         errors.append('未配置 admin_passwd（admin 用户的登录密码）')
+    elif _is_placeholder(admin_passwd):
+        errors.append('admin_passwd 还是安装脚本里的占位符，请设置一个自己的密码')
     return errors
+
+
+def _is_placeholder(value):
+    """判断是否是安装脚本模板里的占位符（如 xxxxxxxx、xxxxx-xxxxx-xxxxx），避免带着占位符「成功」启动。
+
+    只把「除分隔符外全是 x、且 x 的个数不少于 8 个」的值当作占位符——
+    安装脚本里的占位符都满足这个特征；而真实密码即使含有 x，也不会是 8 个以上的纯 x，
+    这样不会把像 Xx123 这样的真实密码误判成占位符。
+    """
+    letters = re.sub(r'[^a-z]', '', value.lower())
+    return len(letters) >= 8 and set(letters) == {'x'}
+
+
+def _is_placeholder_url(url):
+    """判断地址的主机名是否还是占位符（x.x.x.x / 10.x.x.x 之类，至少有一段是 x）。"""
+    from urllib.parse import urlparse
+    host = urlparse(url).hostname or ''
+    if not host:
+        return False
+    segments = host.split('.')
+    return 'x' in segments and all(seg == 'x' or seg.isdigit() for seg in segments)
 
 
 # 本模块是所有模块的第一站（units/consul_kv 等 import 时就会连接 Consul），

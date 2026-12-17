@@ -9,6 +9,8 @@ from unittest import mock
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
 from units.concurrency import map_concurrent  # noqa: E402
 
 
@@ -89,8 +91,11 @@ class MapConcurrentTest(unittest.TestCase):
         map_concurrent(lambda n: threads.append(threading.current_thread().name), range(5), concurrency=1)
         self.assertEqual(len(set(threads)), 1, '应在同一个线程里执行')
 
-    def test_concurrency_from_env(self):
-        with mock.patch.dict(os.environ, {'cloud_api_concurrency': '3'}):
+    def test_default_concurrency(self):
+        """不传 concurrency 时使用模块默认值；工具本身不读环境变量（配置由调用方负责）。"""
+        from units import concurrency as module
+        self.assertEqual(module.DEFAULT_CONCURRENCY, 8)
+        with mock.patch.dict(os.environ, {'cloud_api_concurrency': '1'}):
             active, seen_max = [0], [0]
             lock = threading.Lock()
 
@@ -102,14 +107,23 @@ class MapConcurrentTest(unittest.TestCase):
                 with lock:
                     active[0] -= 1
 
-            map_concurrent(fn, range(20))
-            self.assertLessEqual(seen_max[0], 3)
+            map_concurrent(fn, range(40))
+            self.assertGreater(seen_max[0], 1, '环境变量不应影响工具模块的默认并发数')
 
-    def test_invalid_env_falls_back_to_default(self):
-        """环境变量不是数字时回退到默认值，不抛异常。"""
-        for bad in ('abc', '', '-5'):
-            with mock.patch.dict(os.environ, {'cloud_api_concurrency': bad}):
-                self.assertEqual(map_concurrent(lambda n: n, range(4)), [0, 1, 2, 3])
+    def test_workers_never_exceed_item_count(self):
+        """线程数不超过待处理的项数（避免为 2 项创建 8 个线程）。"""
+        created = []
+        real_executor = ThreadPoolExecutor
+
+        class Recording(real_executor):
+            def __init__(self, max_workers=1, **kwargs):
+                created.append(max_workers)
+                super().__init__(max_workers=max_workers, **kwargs)
+
+        with mock.patch('units.concurrency.ThreadPoolExecutor', Recording):
+            map_concurrent(lambda n: n, [1, 2], concurrency=8)
+            map_concurrent(lambda n: n, list(range(100)), concurrency=8)
+        self.assertEqual(created, [2, 8])
 
     def test_exception_in_fn_propagates_when_on_error_reraises(self):
         """需要「任一失败就整体失败」时，可以在 on_error 里重新抛出。"""
