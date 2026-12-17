@@ -18,6 +18,30 @@
 ##### 2. 配置Prometheus
 - 在Web页面点击`Blackbox 站点监控/Prometheus 配置`，点击`复制配置`。
 - 编辑Prometheus的`prometheus.yml`，把复制的内容追加到最后，reload或重启Prometheus。
+##### 2.1 配置Prometheus（HTTP SD 方式，可选）
+如果 Prometheus 不方便访问 Consul，可以在 `Blackbox 站点监控/Prometheus 配置` 页面将服务发现方式切换为 `HTTP SD`，填写 TenSunS 地址后点击 `生成配置`。也可以直接参考：
+
+```yaml
+  - job_name: 'blackbox_exporter'
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    metrics_path: /probe
+    http_sd_configs:
+      - url: 'http://<TenSunS>:1026/api/sd/blackbox'
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [module]
+        target_label: __param_module
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+```
+
+完整说明见 [Prometheus HTTP SD 服务发现](Prometheus%20HTTP%20SD服务发现.md)。
+
 ##### 3. 配置Prometheus告警规则
 - 在Web页面点击`Blackbox 站点监控/告警规则`，点击`复制配置`。
 - 编辑Prometheus的`rules.yml`，把复制的内容追加到最后，reload或重启Prometheus。

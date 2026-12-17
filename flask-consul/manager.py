@@ -16,13 +16,15 @@ if consul_kv.get_kv_dict(skey_path + 'skey') == {}:
     consul_kv.put_kv(f'{skey_path}bak-skey{now}',{'sk':skeyuid})
     logger.warning(f"【初始化SKey完成】")        
 
-from views import login, blackbox, consul, jobs, nodes, selfnode, selfrds, selfredis, avd, exp, jms, edit_cloud, ldap, rds, redis
+from views import login, blackbox, consul, jobs, nodes, selfnode, selfrds, selfredis, selfkafka, selfes, avd, exp, jms, edit_cloud, ldap, rds, redis, kafka, es, lightserver, sd
 from views.prom import cloud_metrics
 from units.cloud import huaweicloud,alicloud,tencent_cloud,awscloud
 from units.avd import avd_list
 from units.jms import sync_jms
 
 app = Flask(__name__)
+# 中文JSON直接输出，减少转义体积
+app.config['JSON_AS_ASCII'] = False
 #非nginx调试，解决跨域CORS问题
 #CORS(app, supports_credentials=True)
 
@@ -42,6 +44,12 @@ app.register_blueprint(cloud_metrics.blueprint)
 app.register_blueprint(ldap.blueprint)
 app.register_blueprint(rds.blueprint)
 app.register_blueprint(redis.blueprint)
+app.register_blueprint(kafka.blueprint)
+app.register_blueprint(es.blueprint)
+app.register_blueprint(lightserver.blueprint)
+app.register_blueprint(selfkafka.blueprint)
+app.register_blueprint(selfes.blueprint)
+app.register_blueprint(sd.blueprint)
 
 class Config(object):
     JOBS = []

@@ -105,7 +105,7 @@
       <el-form ref="dataForm" :rules="rules" :model="ecsJob" label-position="right" label-width="auto"
         style="width: 90%; margin-left: 1px;">
         <el-form-item label="云厂商" prop="vendor">
-          <el-select v-model="ecsJob.vendor" placeholder="请选择" @change="ecsJob.region = []">
+          <el-select v-model="ecsJob.vendor" placeholder="请选择" @change="ecsJob.region = []; filterRestype('create')">
             <el-option v-for="item in vendors" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
           <span v-if="ecsJob.vendor === 'huaweicloud'"><br>
@@ -144,6 +144,9 @@
             <el-checkbox label="ecs">ECS</el-checkbox>
             <el-checkbox label="rds">MySQL</el-checkbox>
             <el-checkbox label="redis">REDIS</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" label="kafka">KAFKA</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" label="es">ES</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" label="lightserver">轻量服务器</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
         <el-form-item v-if="restype.includes('ecs')" label="优先获取外网IP" prop="isextip">
@@ -170,6 +173,15 @@
         <el-form-item v-if="restype.includes('redis')" label="REDIS同步间隔(分钟)" prop="redis_interval">
           <el-input v-model="ecsJob.redis_interval" />
         </el-form-item>
+        <el-form-item v-if="restype.includes('kafka')" label="KAFKA同步间隔(分钟)" prop="kafka_interval">
+          <el-input v-model="ecsJob.kafka_interval" />
+        </el-form-item>
+        <el-form-item v-if="restype.includes('es')" label="ES同步间隔(分钟)" prop="es_interval">
+          <el-input v-model="ecsJob.es_interval" />
+        </el-form-item>
+        <el-form-item v-if="restype.includes('lightserver')" label="轻量服务器同步间隔(分钟)" prop="lightserver_interval">
+          <el-input v-model="ecsJob.lightserver_interval" />
+        </el-form-item>
       </el-form>
 
       <div slot="footer" class="dialog-footer">
@@ -189,7 +201,7 @@
       <el-form ref="dataForm" :rules="rules" :model="editJob" label-position="right" label-width="auto"
         style="width: 90%; margin-left: 1px;">
         <el-form-item label="云厂商" prop="vendor">
-          <el-select v-model="editJob.vendor" placeholder="请选择" @change="editJob.region = []; editJob.account = ''">
+          <el-select v-model="editJob.vendor" placeholder="请选择" @change="editJob.region = []; editJob.account = ''; filterRestype('edit')">
             <el-option v-for="item in vendors" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
@@ -223,6 +235,9 @@
             <el-checkbox label="ecs">ECS</el-checkbox>
             <el-checkbox label="rds">MySQL</el-checkbox>
             <el-checkbox label="redis">REDIS</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" label="kafka">KAFKA</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" label="es">ES</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" label="lightserver">轻量服务器</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
         <el-form-item v-if="editJob.restype.includes('ecs')" label="优先获取外网IP" prop="isextip">
@@ -248,6 +263,15 @@
         </el-form-item>
         <el-form-item v-if="editJob.restype.includes('redis')" label="REDIS同步间隔(分钟)" prop="redis_interval">
           <el-input v-model="editJob.redis_interval" />
+        </el-form-item>
+        <el-form-item v-if="editJob.restype.includes('kafka')" label="KAFKA同步间隔(分钟)" prop="kafka_interval">
+          <el-input v-model="editJob.kafka_interval" />
+        </el-form-item>
+        <el-form-item v-if="editJob.restype.includes('es')" label="ES同步间隔(分钟)" prop="es_interval">
+          <el-input v-model="editJob.es_interval" />
+        </el-form-item>
+        <el-form-item v-if="editJob.restype.includes('lightserver')" label="轻量服务器同步间隔(分钟)" prop="lightserver_interval">
+          <el-input v-model="editJob.lightserver_interval" />
         </el-form-item>
       </el-form>
 
@@ -411,7 +435,7 @@ export default {
         ]
       },
 
-      ecsJob: { vendor: '', ak: '', sk: '', region: [], account: '', proj_interval: 60, ecs_interval: 10, rds_interval: 20, redis_interval: 20 },
+      ecsJob: { vendor: '', ak: '', sk: '', region: [], account: '', proj_interval: 60, ecs_interval: 10, rds_interval: 20, redis_interval: 20, kafka_interval: 20, es_interval: 20, lightserver_interval: 20 },
       editJob: { restype: ['group'] },
       cloud_dict: {},
       upjob: { jobid: '', interval: '' },
@@ -441,6 +465,12 @@ export default {
         return 'warning-row'
       } else if (row.itype === 'redis') {
         return 'info-row'
+      } else if (row.itype === 'kafka') {
+        return 'kafka-row'
+      } else if (row.itype === 'es') {
+        return 'es-row'
+      } else if (row.itype === 'lightserver') {
+        return 'lightserver-row'
       }
       return ''
     },
@@ -459,6 +489,15 @@ export default {
       })
     },
 
+    filterRestype(type) {
+      const vendors = ['alicloud', 'tencent_cloud', 'huaweicloud']
+      if (type === 'create' && !vendors.includes(this.ecsJob.vendor)) {
+        this.restype = this.restype.filter(item => ['kafka', 'es', 'lightserver'].indexOf(item) === -1)
+      }
+      if (type === 'edit' && !vendors.includes(this.editJob.vendor)) {
+        this.editJob.restype = this.editJob.restype.filter(item => ['kafka', 'es', 'lightserver'].indexOf(item) === -1)
+      }
+    },
     fetchGroup(vendor, account, region) {
       this.listLoading = true
       findGroup(vendor, account, region).then(response => {
@@ -468,19 +507,23 @@ export default {
         this.editJob.ecs_interval = response.interval.ecs_interval
         this.editJob.rds_interval = response.interval.rds_interval
         this.editJob.redis_interval = response.interval.redis_interval
+        this.editJob.kafka_interval = response.interval.kafka_interval
+        this.editJob.es_interval = response.interval.es_interval
+        this.editJob.lightserver_interval = response.interval.lightserver_interval
         this.listLoading = false
       })
     },
     handleEdit() {
-      this.editJob = { vendor: '', akskswitch: false, ak: '', sk: '', region: '', account: '', restype: ['group'], proj_interval: 60, ecs_interval: 10, rds_interval: 20, redis_interval: 20, isextip: false }
+      this.editJob = { vendor: '', akskswitch: false, ak: '', sk: '', region: '', account: '', restype: ['group'], proj_interval: 60, ecs_interval: 10, rds_interval: 20, redis_interval: 20, kafka_interval: 20, es_interval: 20, lightserver_interval: 20, isextip: false }
       getCloud().then(response => {
         this.cloud_dict = response.cloud_dict
       })
       this.editFormVisible = true
     },
     handleCreate() {
-      this.ecsJob = { vendor: '', ak: '', sk: '', region: [], account: '', proj_interval: 60, ecs_interval: 10, rds_interval: 20, redis_interval: 20, isextip: false }
+      this.ecsJob = { vendor: '', ak: '', sk: '', region: [], account: '', proj_interval: 60, ecs_interval: 10, rds_interval: 20, redis_interval: 20, kafka_interval: 20, es_interval: 20, lightserver_interval: 20, isextip: false }
       this.ecsJob.account = this.query.account
+      this.restype = this.restype.filter(item => ['kafka', 'es', 'lightserver'].indexOf(item) === -1)
       this.newFormVisible = true
     },
     createAndNew() {
@@ -611,5 +654,17 @@ export default {
 
 .el-table .info-row {
   background: #f0f8ff;
+}
+
+.el-table .kafka-row {
+  background: #f9f0ff;
+}
+
+.el-table .es-row {
+  background: #ecf5ff;
+}
+
+.el-table .lightserver-row {
+  background: #f0f9eb;
 }
 </style>

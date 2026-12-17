@@ -67,6 +67,29 @@ services:
 
 ![图片](https://user-images.githubusercontent.com/3349611/204361542-c922963d-e79e-4ffd-8e3b-d752bd198d7b.png)
 
+#### HTTP SD 方式（可选，Prometheus 无需直连 Consul）
+
+在 `Prometheus 配置` 页面将服务发现方式切换为 `HTTP SD`，填写 TenSunS 地址后点击 `生成配置`，或直接参考：
+
+```yaml
+  - job_name: redis_exporter
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: /scrape
+    http_sd_configs:
+      - url: 'http://<TenSunS>:1026/api/sd/redis'
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: <Redis_Exporter_IP:端口>
+```
+
+完整说明见 [Prometheus HTTP SD 服务发现](Prometheus%20HTTP%20SD服务发现.md)。
+
 ### 四、参考告警规则
 ![图片](https://user-images.githubusercontent.com/3349611/204361766-6584b1db-c91f-438b-a74f-b475fbd511f8.png)
 

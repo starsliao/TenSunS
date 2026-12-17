@@ -7,4 +7,4 @@ RUN sed -i 's/dl-cdn.alpinelinux.org/repo.huaweicloud.com/g' /etc/apk/repositori
 && pip3 install --upgrade pip -i https://mirrors.aliyun.com/pypi/simple --no-cache-dir\
 && pip3 install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple --no-cache-dir
 EXPOSE 2026
-CMD ["python3","./manager.py"]
+CMD ["gunicorn","-w","1","--threads","8","-b","0.0.0.0:2026","--timeout","60","--access-logfile","-","wsgi:app"]

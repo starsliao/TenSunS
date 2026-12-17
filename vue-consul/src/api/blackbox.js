@@ -41,10 +41,11 @@ export function getRules() {
     method: 'get'
   })
 }
-export function getPconfig() {
+export function getPconfig(params) {
   return request({
     url: '/api/blackboxcfg/pconfig',
-    method: 'get'
+    method: 'get',
+    params
   })
 }
 export function getBconfig() {

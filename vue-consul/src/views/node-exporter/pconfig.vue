@@ -6,6 +6,12 @@
     <el-select v-model="ostype" multiple placeholder="请选择系统" filterable clearable style="width: 200px" class="filter-item">
       <el-option v-for="item in ostype_list" :key="item" :label="item" :value="item" />
     </el-select>&nbsp;&nbsp;
+    <el-radio-group v-model="sd_type" class="filter-item" style="margin-left: 10px;">
+      <el-radio-button label="consul">Consul SD</el-radio-button>
+      <el-radio-button label="http">HTTP SD</el-radio-button>
+    </el-radio-group>
+    <el-input v-if="sd_type === 'http'" v-model="sd_host" placeholder="TenSunS IP端口" clearable style="width: 190px;"
+      class="filter-item" />&nbsp;&nbsp;
     <el-button class="filter-item" type="primary" icon="el-icon-magic-stick" @click="fetchEcsConfig">
       生成配置
     </el-button>
@@ -27,7 +33,9 @@ export default {
       services_list: [],
       ostype_list: ['linux', 'windows'],
       services_dict: {},
-      configs: ''
+      sd_type: 'consul',
+      sd_host: '',
+      configs: '该功能用于生成Prometheus的JOB配置：\n\n1. Consul SD：Prometheus通过Consul自动发现主机。\n2. HTTP SD：Prometheus通过TenSunS的HTTP SD接口自动发现主机，无需直连Consul。\n\n选择服务与系统类型后，点击生成配置。'
     }
   },
   created() {
@@ -55,6 +63,8 @@ export default {
       this.listLoading = true
       this.services_dict.services_list = this.services
       this.services_dict.ostype_list = this.ostype
+      this.services_dict.sd_type = this.sd_type
+      this.services_dict.sd_host = this.sd_host
       getConfig(this.services_dict).then(response => {
         this.configs = response.configs
         this.listLoading = false

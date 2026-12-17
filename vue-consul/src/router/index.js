@@ -220,6 +220,114 @@ export const constantRoutes = [
             meta: { title: 'Grafana 看板', icon: 'el-icon-data-line' }
           }
         ]
+      },
+      {
+        path: 'kafka',
+        name: 'KAFKA',
+        component: () => import('@/views/kafka/index'),
+        meta: { title: 'KAFKA管理', icon: 'el-icon-s-operation' },
+        children: [
+          {
+            path: 'lists',
+            name: '云KAFKA列表',
+            component: () => import('@/views/kafka/lists'),
+            meta: { title: '云KAFKA列表', icon: 'el-icon-cloudy' }
+          },
+          {
+            path: 'self',
+            name: '自建KAFKA管理',
+            component: () => import('@/views/kafka/self'),
+            meta: { title: '自建KAFKA管理', icon: 'el-icon-s-platform' }
+          },
+          {
+            path: 'pconfig',
+            name: 'kafka-pconfig',
+            component: () => import('@/views/kafka/pconfig'),
+            meta: { title: 'Prometheus 配置', icon: 'el-icon-set-up' }
+          },
+          {
+            path: 'rules',
+            name: 'kafka-rules',
+            component: () => import('@/views/kafka/rules'),
+            meta: { title: '告警规则', icon: 'el-icon-bell' }
+          },
+          {
+            path: 'grafana',
+            name: 'kafka-grafana',
+            component: () => import('@/views/kafka/grafana'),
+            meta: { title: 'Grafana 看板', icon: 'el-icon-data-line' }
+          }
+        ]
+      },
+      {
+        path: 'es',
+        name: 'ES',
+        component: () => import('@/views/es/index'),
+        meta: { title: 'ES管理', icon: 'el-icon-search' },
+        children: [
+          {
+            path: 'lists',
+            name: '云ES列表',
+            component: () => import('@/views/es/lists'),
+            meta: { title: '云ES列表', icon: 'el-icon-cloudy' }
+          },
+          {
+            path: 'self',
+            name: '自建ES管理',
+            component: () => import('@/views/es/self'),
+            meta: { title: '自建ES管理', icon: 'el-icon-s-platform' }
+          },
+          {
+            path: 'pconfig',
+            name: 'es-pconfig',
+            component: () => import('@/views/es/pconfig'),
+            meta: { title: 'Prometheus 配置', icon: 'el-icon-set-up' }
+          },
+          {
+            path: 'rules',
+            name: 'es-rules',
+            component: () => import('@/views/es/rules'),
+            meta: { title: '告警规则', icon: 'el-icon-bell' }
+          },
+          {
+            path: 'grafana',
+            name: 'es-grafana',
+            component: () => import('@/views/es/grafana'),
+            meta: { title: 'Grafana 看板', icon: 'el-icon-data-line' }
+          }
+        ]
+      },
+      {
+        path: 'lightserver',
+        name: 'LIGHTSERVER',
+        component: () => import('@/views/lightserver/index'),
+        meta: { title: '轻量服务器管理', icon: 'el-icon-monitor' },
+        children: [
+          {
+            path: 'lists',
+            name: '云轻量服务器列表',
+            component: () => import('@/views/lightserver/lists'),
+            meta: { title: '云轻量服务器列表', icon: 'el-icon-cloudy' }
+          },
+          {
+            path: 'pconfig',
+            name: 'lightserver-pconfig',
+            component: () => import('@/views/lightserver/pconfig'),
+            meta: { title: 'Prometheus 配置', icon: 'el-icon-set-up' }
+          },
+          {
+            path: 'rules',
+            name: 'lightserver-rules',
+            component: () => import('@/views/lightserver/rules'),
+            meta: { title: '告警规则', icon: 'el-icon-bell' }
+          },
+          {
+            path: 'grafana',
+            name: 'lightserver-grafana',
+            component: () => import('@/views/lightserver/grafana'),
+            meta: { title: 'Grafana 看板', icon: 'el-icon-data-line' }
+          }
+        ]
       }
     ]
   },

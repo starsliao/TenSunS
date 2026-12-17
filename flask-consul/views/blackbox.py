@@ -1,9 +1,9 @@
 import os
-from flask import Blueprint
+from flask import Blueprint, request
 from flask_restful import reqparse, Resource, Api
 import sys,traceback
 sys.path.append("..")
-from units import token_auth,blackbox_manager
+from units import token_auth,blackbox_manager,gen_config
 from werkzeug.datastructures import FileStorage
 from units import upload
 from units.config_log import *
@@ -55,6 +55,8 @@ class GetConfig(Resource):
         elif stype == 'bconfig':
             return blackbox_manager.get_bconfig()
         elif stype == 'pconfig':
+            if request.args.get('sd_type') == 'http':
+                return gen_config.blackbox_http_sd_config(request.args.get('sd_host',''))
             return blackbox_manager.get_pconfig()
 
 class BlackboxApi(Resource):

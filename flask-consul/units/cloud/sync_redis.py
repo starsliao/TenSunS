@@ -11,13 +11,13 @@ def w2consul(vendor,account,region,redis_dict):
     service_name = f'{vendor}_{account}_redis'
     params = {'filter': f'Service == "{service_name}" and "{region}" in Tags and Meta.account == "{account}"'}
     try:
-        consul_redis_iid_list = requests.get(geturl, headers=headers, params=params).json().keys()
+        consul_redis_iid_list = requests.get(geturl, headers=headers, params=params, timeout=15).json().keys()
     except:
         consul_redis_iid_list = []
         
     #在consul中删除云厂商不存在的redis
     for del_redis in [x for x in consul_redis_iid_list if x not in redis_dict.keys()]:
-        dereg = requests.put(f'{delurl}/{del_redis}', headers=headers)
+        dereg = requests.put(f'{delurl}/{del_redis}', headers=headers, timeout=15)
         if dereg.status_code == 200:
             logger.info(f"code: 20000, data: {account}-删除成功！")
         else:
@@ -68,7 +68,7 @@ def w2consul(vendor,account,region,redis_dict):
                 "interval": "60s"
             }
         }
-        reg = requests.put(puturl, headers=headers, data=json.dumps(data))
+        reg = requests.put(puturl, headers=headers, data=json.dumps(data), timeout=15)
         if reg.status_code == 200:
             pass
         else:

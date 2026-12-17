@@ -30,9 +30,11 @@ def exporter(vendor,account,region):
             params = {"Namespace":"QCE/REDIS_MEM","MetricName":i,"Period":60,"StartTime":starttime,"Instances":ins_list}
             req.from_json_string(json.dumps(params))
             resp = client.GetMonitorData(req)
-            metric_list = resp.DataPoints
+            metric_list = resp.DataPoints or []
             for metrics in metric_list:
                 try:
+                    if not metrics.Dimensions or not metrics.Values or not metrics.Timestamps:
+                        continue
                     iid = metrics.Dimensions[0].Value
                     value = metrics.Values[-1]
                     ts = metrics.Timestamps[-1]*1000

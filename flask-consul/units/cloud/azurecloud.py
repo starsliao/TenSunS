@@ -1,6 +1,5 @@
 from azure.identity import ClientSecretCredential
 from azure.mgmt.compute import ComputeManagementClient
-from azure.mgmt.rdbms import MySQLManagementClient
 from azure.mgmt.redis import RedisManagementClient
 from azure.core.exceptions import AzureError
 
@@ -18,6 +17,7 @@ def group(account):
         now = datetime.datetime.now().strftime('%m.%d/%H:%M')
         # 获取Azure认证信息
         tenant_id, client_id, client_secret = consul_kv.get_azure_credentials(account)
+        subscription_id = consul_kv.get_azure_subscription(account)
         
         # 创建认证客户端
         credential = ClientSecretCredential(
@@ -27,16 +27,17 @@ def group(account):
         )
         
         # 获取资源组信息
-        from azure.mgmt.resource import ResourceManagementClient
+        try:
+            from azure.mgmt.resource import ResourceManagementClient
+        except ImportError:
+            # azure-mgmt-resource >= 23 moved the client under .resources
+            from azure.mgmt.resource.resources import ResourceManagementClient
         resource_client = ResourceManagementClient(credential, subscription_id)
         
+        # 与其它云厂商保持一致：value 为用于界面展示的资源组名称
         group_dict = {}
         for group in resource_client.resource_groups.list():
-            group_dict[group.name] = {
-                'name': group.name,
-                'location': group.location,
-                'tags': group.tags or {}
-            }
+            group_dict[group.name] = group.name
             
         # 保存到consul
         consul_kv.put_kv(f'ConsulManager/assets/azure/group/{account}', group_dict)
@@ -83,16 +84,21 @@ def vm(account, region, isextip=False):
                 expand='instanceView'
             )
             
+            os_profile = getattr(vm, "os_profile", None)
+            windows_configuration = getattr(os_profile, "windows_configuration", None) if os_profile else None
+            statuses = getattr(getattr(vm_info, "instance_view", None), "statuses", None) or []
+            vm_size = getattr(getattr(vm, "hardware_profile", None), "vm_size", "") or ""
+            size_parts = vm_size.split('_')
             ecs_dict_temp = {vm_id: {}}
             ecs_dict_temp[vm_id].update({
                 'name': vm.name,
                 'group': vm.id.split('/')[4],  # 资源组名称
-                'ostype': 'windows' if vm.os_profile.windows_configuration else 'linux',
-                'status': vm_info.instance_view.statuses[-1].display_status,
+                'ostype': 'windows' if windows_configuration else 'linux',
+                'status': statuses[-1].display_status if statuses else "",
                 'region': vm.location,
                 'ip': get_vm_ip(vm, isextip),
-                'cpu': f"{vm.hardware_profile.vm_size.split('_')[1]}核",
-                'mem': get_vm_memory(vm.hardware_profile.vm_size),
+                'cpu': f"{size_parts[1]}核" if len(size_parts) > 1 else "0",
+                'mem': get_vm_memory(vm_size),
                 'exp': get_vm_billing_type(vm)
             })
             ecs_dict.update(ecs_dict_temp)
@@ -136,18 +142,23 @@ def redis(account, region):
         # 获取Redis实例列表
         for redis_cache in redis_client.redis.list():
             cache_id = redis_cache.id.split('/')[-1]
+            host_name = _redis_attr(redis_cache, "host_name", "")
+            port = _redis_attr(redis_cache, "port", 6379)
+            provisioning_state = _redis_attr(redis_cache, "provisioning_state", "")
+            sku = _redis_attr(redis_cache, "sku")
+            redis_version = _redis_attr(redis_cache, "redis_version", "")
             redis_dict_temp = {cache_id: {}}
             redis_dict_temp[cache_id].update({
                 'name': redis_cache.name,
-                'domain': redis_cache.host_name,
-                'ip': redis_cache.host_name,
-                'port': redis_cache.port,
+                'domain': host_name,
+                'ip': host_name,
+                'port': port,
                 'region': redis_cache.location,
                 'group': redis_cache.id.split('/')[4],  # 资源组名称
-                'status': redis_cache.provisioning_state,
+                'status': provisioning_state,
                 'itype': 'redis',
-                'ver': redis_cache.redis_version,
-                'mem': f"{redis_cache.sku.capacity}GB",
+                'ver': redis_version,
+                'mem': f"{sku.capacity}GB" if sku and sku.capacity is not None else "0",
                 'exp': get_redis_billing_type(redis_cache)
             })
             redis_dict.update(redis_dict_temp)
@@ -206,12 +217,21 @@ def handle_general_error(e: Exception, account: str, resource_type: str, region:
 
 def get_vm_ip(vm, isextip=False):
     """获取虚拟机IP地址"""
+    network_profile = getattr(vm, "network_profile", None)
+    interfaces = getattr(network_profile, "network_interfaces", None) or []
+    if not interfaces:
+        return ""
+    ip_configurations = getattr(interfaces[0], "ip_configurations", None) or []
+    if not ip_configurations:
+        return ""
+    ip_configuration = ip_configurations[0]
     if isextip:
         # 获取公网IP
-        return vm.network_profile.network_interfaces[0].ip_configurations[0].public_ip_address.ip_address
+        public_ip = getattr(ip_configuration, "public_ip_address", None)
+        return getattr(public_ip, "ip_address", "") or ""
     else:
         # 获取私网IP
-        return vm.network_profile.network_interfaces[0].ip_configurations[0].private_ip_address
+        return getattr(ip_configuration, "private_ip_address", "") or ""
 
 def get_vm_memory(vm_size):
     """根据VM规格获取内存大小"""
@@ -225,8 +245,22 @@ def get_vm_memory(vm_size):
 
 def get_vm_billing_type(vm):
     """获取虚拟机计费类型"""
-    # 根据Azure虚拟机的计费属性判断
-    return '按量' if vm.billing_profile.max_price is None else '包年包月'
+    # 根据Azure虚拟机的计费属性判断（非Spot实例没有billing_profile）
+    billing_profile = getattr(vm, "billing_profile", None)
+    max_price = getattr(billing_profile, "max_price", None)
+    return '按量' if max_price is None else '包年包月'
+
+def _redis_attr(cache, name, default=None):
+    """Read a redis field from the model or its properties (SDK 14.5+ compatibility)."""
+    value = getattr(cache, name, None)
+    if value is not None:
+        return value
+    properties = getattr(cache, "properties", None)
+    if properties is not None:
+        value = getattr(properties, name, None)
+        if value is not None:
+            return value
+    return default
 
 def get_redis_billing_type(redis_cache):
     """获取Redis实例计费类型"""

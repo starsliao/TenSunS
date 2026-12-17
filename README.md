@@ -31,16 +31,20 @@
 - 直观的查看每个Services实例的信息，及整体Services的健康状态。
 - 可以便捷的对Services实例的Tags、Meta、健康检查配置管理与查询。
 
-### 💎2. 自建与云资源监控管理(ECS/RDS/Redis)
->**基于Consul实现Prometheus监控目标的自动发现。**
+### 💎2. 自建与云资源监控管理(ECS/RDS/Redis/Kafka/ES/轻量服务器)
+>**基于Consul实现Prometheus监控目标的自动发现，同时支持Prometheus HTTP Service Discovery（http_sd_configs）。**
 
+- ✔**支持Prometheus HTTP SD（http_sd_configs）：Prometheus无需直连Consul，只需访问TenSunS的HTTP SD接口（`/api/sd/...`），可与Consul SD同时使用。详见 [Prometheus HTTP SD服务发现](docs/Prometheus%20HTTP%20SD服务发现.md)。**
 - ✔**当前已支持对接阿里云、腾讯云、华为云、AWS。**
 
-  - ⭐支持多云ECS/RDS/Redis的**资源、分组、标签**自动同步到Consul并接入到Prometheus自动发现！(并提供云资源信息查询与自定义页面)
+  - ⭐支持多云ECS/RDS/Redis，以及阿里云/腾讯云/华为云的Kafka、ES、轻量服务器的**资源、分组、标签**自动同步到Consul并接入到Prometheus自动发现！(并提供云资源信息查询与自定义页面)
   - ⭐支持多云ECS信息自动同步到**JumpServer**。
   - ⭐支持多云**账户余额**与云资源**到期日**设置阈值告警通知。
   - ⭐支持作为Exporter接入Prometheus：Prometheus增加TenSunS的JOB后可抓取云厂商的部分MySQL/Redis指标。(弥补原生Exporter无法获取部分云MySQL/Redis指标的问题)
 - ✔**支持自建主机/MySQL/Redis**接入WEB管理，支持增删改查、批量导入导出，自动同步到Consul并接入到Prometheus监控！
+- ✔**支持阿里云/腾讯云/华为云的Kafka、ES接入WEB管理**，自动同步实例到Consul，并提供Prometheus配置、告警规则与Grafana看板。
+- ✔**支持自建Kafka、自建ES接入WEB管理**，支持增删改查、批量导入导出，自动同步到Consul并接入Prometheus监控！
+- ✔**支持阿里云/腾讯云/华为云的轻量服务器接入WEB管理**，自动同步实例到Consul，并提供Prometheus配置、告警规则与Grafana看板。
 - ✔提供了按需生成Prometheus配置与ECS/MySQL/Redis告警规则的功能。
 - ✔设计了多个支持同步的各字段展示的Node_Exporter、Mysqld_Exporter、Redis_Exporter Grafana看板。
 
@@ -128,6 +132,10 @@
 - #### [应用场景3：如何把云主机自动同步到JumpServer](https://github.com/starsliao/TenSunS/blob/main/docs/%E5%A6%82%E4%BD%95%E6%8A%8A%E4%B8%BB%E6%9C%BA%E8%87%AA%E5%8A%A8%E5%90%8C%E6%AD%A5%E5%88%B0JumpServer.md)
 - #### [应用场景4：使用1个mysqld_exporter监控所有的MySQL实例](https://github.com/starsliao/TenSunS/blob/main/docs/%E5%A6%82%E4%BD%95%E4%BC%98%E9%9B%85%E7%9A%84%E4%BD%BF%E7%94%A8%E4%B8%80%E4%B8%AAmysqld_exporter%E7%9B%91%E6%8E%A7%E6%89%80%E6%9C%89%E7%9A%84MySQL%E5%AE%9E%E4%BE%8B.md)
 - #### [应用场景5：使用1个redis_exporter监控所有的Redis实例](https://github.com/starsliao/TenSunS/blob/main/docs/%E4%BD%BF%E7%94%A8%E4%B8%80%E4%B8%AAredis_exporter%E7%9B%91%E6%8E%A7%E6%89%80%E6%9C%89%E7%9A%84Redis%E5%AE%9E%E4%BE%8B.md)
+- #### [应用场景6：使用kafka_exporter监控云Kafka](https://github.com/starsliao/TenSunS/blob/main/docs/%E4%BD%BF%E7%94%A8kafka_exporter%E7%9B%91%E6%8E%A7%E4%BA%91Kafka.md)
+- #### [应用场景7：使用elasticsearch_exporter监控云ES](https://github.com/starsliao/TenSunS/blob/main/docs/%E4%BD%BF%E7%94%A8elasticsearch_exporter%E7%9B%91%E6%8E%A7%E4%BA%91ES.md)
+- #### [应用场景8：使用node_exporter监控云轻量服务器](https://github.com/starsliao/TenSunS/blob/main/docs/%E4%BD%BF%E7%94%A8node_exporter%E7%9B%91%E6%8E%A7%E4%BA%91%E8%BD%BB%E9%87%8F%E6%9C%8D%E5%8A%A1%E5%99%A8.md)
+- #### [应用场景9：Prometheus HTTP SD 服务发现（http_sd_configs）](https://github.com/starsliao/TenSunS/blob/main/docs/Prometheus%20HTTP%20SD%E6%9C%8D%E5%8A%A1%E5%8F%91%E7%8E%B0.md)
 
 
 ## 💖特别鸣谢

@@ -62,6 +62,8 @@ class Rds(Resource):
         if stype == 'rdspconfig':
             args = parser.parse_args()
             services_dict = args['services_dict']
+            if services_dict.get('sd_type') == 'http':
+                return gen_config.rds_http_sd_config(services_dict['jobrds_list'],services_dict['cm_exporter'],services_dict['services_list'],services_dict['exporter'],services_dict.get('sd_host',''))
             return gen_config.rds_config(services_dict['jobrds_list'],services_dict['cm_exporter'],services_dict['services_list'],services_dict['exporter'])
         elif stype == 'cstrds':
             args = parser.parse_args()

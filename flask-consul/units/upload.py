@@ -66,6 +66,42 @@ def importconsul(row,imptype):
                          'name':name,'instance':instance,'os':os},
                 "check": {"tcp": instance,"interval": "60s"}
             }
+        elif imptype == 'selfkafka':
+            vendor,account,region,group,name,instance,ver,exporter = row
+            if not exporter:
+                raise ValueError('Exporter不能为空')
+            logger.info(row)
+            sid = f"{vendor}/{account}/{region}/{group}@{name}@kafka"
+            ip = instance.split(':')[0]
+            port = instance.split(':')[1]
+            data = {
+                "id": sid,
+                "name": 'selfkafka_exporter',
+                'Address': ip,
+                'port': int(port),
+                "tags": [vendor,ver],
+                "Meta": {'vendor':vendor,'account':account,'region':region,'group':group,
+                         'name':name,'instance':instance,'ver':ver,'exporter':exporter},
+                "check": {"tcp": instance,"interval": "60s"}
+            }
+        elif imptype == 'selfes':
+            vendor,account,region,group,name,instance,ver,exporter = row
+            if not exporter:
+                raise ValueError('Exporter不能为空')
+            logger.info(row)
+            sid = f"{vendor}/{account}/{region}/{group}@{name}@es"
+            ip = instance.split(':')[0]
+            port = instance.split(':')[1]
+            data = {
+                "id": sid,
+                "name": 'selfes_exporter',
+                'Address': ip,
+                'port': int(port),
+                "tags": [vendor,ver],
+                "Meta": {'vendor':vendor,'account':account,'region':region,'group':group,
+                         'name':name,'instance':instance,'ver':ver,'exporter':exporter},
+                "check": {"tcp": instance,"interval": "60s"}
+            }
     except Exception as e:
         logger.error(f"【import】导入失败,{e}\n{traceback.format_exc()}")
         return {"code": 50000, "data": f"导入内容格式异常！{row}"} 
@@ -88,7 +124,10 @@ def read_execl(file_contents,imptype):
         if rownum == 0:
             continue
         nrow = []
-        for i in row:
+        no_clean = [5]
+        if imptype in ('selfkafka','selfes'):
+            no_clean.append(7)
+        for idx, i in enumerate(row):
             try:
                 float(i)
                 if i % 1 == 0:
@@ -97,7 +136,7 @@ def read_execl(file_contents,imptype):
             except:
                 j = i.strip()
                 j = '_' if j == '' else j
-                if i != row[5]:
+                if idx not in no_clean:
                     j = re.sub('[[ \]`~!\\\#$^/&*=|"{}\':;?\t\n]','_',j)
                 nrow.append(j)
         imp = importconsul(nrow,imptype)
@@ -122,9 +161,12 @@ def read_csv(file_content, imptype):
     # 遍历CSV文件的每一行
     for row in reader:
         nrow = []  # 初始化一个空列表来存储当前行的处理结果
+        no_clean = [5]
+        if imptype in ('selfkafka','selfes'):
+            no_clean.append(7)
 
         # 遍历当前行的每个单元格
-        for cell in row:
+        for idx, cell in enumerate(row):
             cell = cell.strip()  # 去除字符串两端的空白字符
 
             # 尝试将单元格内容转换为数字
@@ -138,7 +180,7 @@ def read_csv(file_content, imptype):
                 # 如果转换失败，则执行字符串清洗操作
                 if cell:  # 如果字符串非空
                     # 替换特殊字符为下划线，除了第6个单元格（索引为5）外
-                    if row.index(cell) != 5:
+                    if idx not in no_clean:
                         cell = re.sub(r'[[\]`~!\\\#$^/&*=|"{}\':;?\t\n]', '_', cell)
                 else:
                     cell = '_'  # 空字符串替换为下划线

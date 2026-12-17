@@ -34,7 +34,7 @@ class Edit(Resource):
             account = args['account']
             region = args['region']
             restype = ['group']
-            interval = {'proj_interval': 60, 'ecs_interval': 10, 'rds_interval': 20, 'redis_interval': 20}
+            interval = {'proj_interval': 60, 'ecs_interval': 10, 'rds_interval': 20, 'redis_interval': 20, 'kafka_interval': 20, 'es_interval': 20, 'lightserver_interval': 20}
             isextip = False
             for i in job_list:
                 if f'{vendor}/{account}/group' == i['id']:
@@ -49,6 +49,21 @@ class Edit(Resource):
                 elif f'{vendor}/{account}/redis/{region}' == i['id']:
                     restype.append('redis')
                     interval['redis_interval'] = i['minutes']
+                elif f'{vendor}/{account}/kafka/{region}' == i['id']:
+                    restype.append('kafka')
+                    interval['kafka_interval'] = i['minutes']
+                elif f'{vendor}/{account}/es/{region}' == i['id']:
+                    restype.append('es')
+                    interval['es_interval'] = i['minutes']
+                elif f'{vendor}/{account}/lightserver/{region}' == i['id']:
+                    restype.append('lightserver')
+                    interval['lightserver_interval'] = i['minutes']
+            if 'kafka' in restype and vendor not in ['alicloud','tencent_cloud','huaweicloud']:
+                restype.remove('kafka')
+            if 'es' in restype and vendor not in ['alicloud','tencent_cloud','huaweicloud']:
+                restype.remove('es')
+            if 'lightserver' in restype and vendor not in ['alicloud','tencent_cloud','huaweicloud']:
+                restype.remove('lightserver')
             return {'code': 20000, 'restype': restype, 'interval': interval, 'isextip': isextip}
     def post(self,stype):
         job_list = list(consul_kv.get_kv_dict(f'ConsulManager/jobs').values())
@@ -64,7 +79,12 @@ class Edit(Resource):
             ecs_interval = int(editjob_dict['ecs_interval'])
             rds_interval = int(editjob_dict['rds_interval'])
             redis_interval = int(editjob_dict['redis_interval'])
+            kafka_interval = int(editjob_dict['kafka_interval'])
+            es_interval = int(editjob_dict['es_interval'])
+            lightserver_interval = int(editjob_dict['lightserver_interval'])
             logger.info(f'{editjob_dict}')
+            if ('kafka' in restype or 'es' in restype or 'lightserver' in restype) and vendor not in ['alicloud','tencent_cloud','huaweicloud']:
+                return {'code': 50000, 'data': 'KAFKA/ES/轻量服务器目前仅支持阿里云、腾讯云、华为云！'}
             if editjob_dict['akskswitch']:
                 ak = editjob_dict['ak']
                 sk = editjob_dict['sk']
@@ -80,6 +100,9 @@ class Edit(Resource):
             ecs_jobid = f'{vendor}/{account}/ecs/{region}'
             rds_jobid = f'{vendor}/{account}/rds/{region}'
             redis_jobid = f'{vendor}/{account}/redis/{region}'
+            kafka_jobid = f'{vendor}/{account}/kafka/{region}'
+            es_jobid = f'{vendor}/{account}/es/{region}'
+            lightserver_jobid = f'{vendor}/{account}/lightserver/{region}'
             if 'ecs' in restype:
                 isecs = [x for x in job_list if x['id'] == f'{vendor}/{account}/ecs/{region}']
                 if len(isecs) == 1:
@@ -151,6 +174,75 @@ class Edit(Resource):
                 try:
                     consul_kv.del_key(f'ConsulManager/jobs/{redis_jobid}')
                     deljob(redis_jobid)
+                except:
+                    pass
+
+
+            if 'kafka' in restype:
+                iskafka = [x for x in job_list if x['id'] == f'{vendor}/{account}/kafka/{region}']
+                if len(iskafka) == 1:
+                    if kafka_interval != iskafka[0]['minutes']:
+                        iskafka[0]['minutes'] = kafka_interval
+                        consul_kv.put_kv(f'ConsulManager/jobs/{kafka_jobid}',iskafka[0])
+                        modjob_interval(kafka_jobid,kafka_interval)
+                else:
+                    job_func = f"__main__:{vendor}.kafka"
+                    job_args = [account,region]
+                    job_interval = kafka_interval
+                    addjob(kafka_jobid, job_func, job_args, job_interval)
+                    job_dict = {'id':kafka_jobid,'func':job_func,'args':job_args,'minutes':job_interval,
+                                "trigger": "interval","replace_existing": True}
+                    consul_kv.put_kv(f'ConsulManager/jobs/{kafka_jobid}',job_dict)
+            else:
+                try:
+                    consul_kv.del_key(f'ConsulManager/jobs/{kafka_jobid}')
+                    deljob(kafka_jobid)
+                except:
+                    pass
+
+
+            if 'es' in restype:
+                ises = [x for x in job_list if x['id'] == f'{vendor}/{account}/es/{region}']
+                if len(ises) == 1:
+                    if es_interval != ises[0]['minutes']:
+                        ises[0]['minutes'] = es_interval
+                        consul_kv.put_kv(f'ConsulManager/jobs/{es_jobid}',ises[0])
+                        modjob_interval(es_jobid,es_interval)
+                else:
+                    job_func = f"__main__:{vendor}.es"
+                    job_args = [account,region]
+                    job_interval = es_interval
+                    addjob(es_jobid, job_func, job_args, job_interval)
+                    job_dict = {'id':es_jobid,'func':job_func,'args':job_args,'minutes':job_interval,
+                                "trigger": "interval","replace_existing": True}
+                    consul_kv.put_kv(f'ConsulManager/jobs/{es_jobid}',job_dict)
+            else:
+                try:
+                    consul_kv.del_key(f'ConsulManager/jobs/{es_jobid}')
+                    deljob(es_jobid)
+                except:
+                    pass
+
+
+            if 'lightserver' in restype:
+                islightserver = [x for x in job_list if x['id'] == f'{vendor}/{account}/lightserver/{region}']
+                if len(islightserver) == 1:
+                    if lightserver_interval != islightserver[0]['minutes']:
+                        islightserver[0]['minutes'] = lightserver_interval
+                        consul_kv.put_kv(f'ConsulManager/jobs/{lightserver_jobid}',islightserver[0])
+                        modjob_interval(lightserver_jobid,lightserver_interval)
+                else:
+                    job_func = f"__main__:{vendor}.lightserver"
+                    job_args = [account,region]
+                    job_interval = lightserver_interval
+                    addjob(lightserver_jobid, job_func, job_args, job_interval)
+                    job_dict = {'id':lightserver_jobid,'func':job_func,'args':job_args,'minutes':job_interval,
+                                "trigger": "interval","replace_existing": True}
+                    consul_kv.put_kv(f'ConsulManager/jobs/{lightserver_jobid}',job_dict)
+            else:
+                try:
+                    consul_kv.del_key(f'ConsulManager/jobs/{lightserver_jobid}')
+                    deljob(lightserver_jobid)
                 except:
                     pass
 

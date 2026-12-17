@@ -59,6 +59,29 @@ services:
 ![图片](https://user-images.githubusercontent.com/3349611/199271393-6a7083dc-e861-4ce1-b4da-4ef99aa72868.png)
 
 
+#### HTTP SD 方式（可选，Prometheus 无需直连 Consul）
+
+在 `Prometheus 配置` 页面将服务发现方式切换为 `HTTP SD`，填写 TenSunS 地址后点击 `生成配置`，或直接参考：
+
+```yaml
+  - job_name: multi_mysqld_exporter
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    metrics_path: /probe
+    http_sd_configs:
+      - url: 'http://<TenSunS>:1026/api/sd/mysql'
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: <Mysqld_Exporter_IP:端口>
+```
+
+完整说明见 [Prometheus HTTP SD 服务发现](Prometheus%20HTTP%20SD服务发现.md)。
+
 ### 四、参考告警规则
 ![图片](https://user-images.githubusercontent.com/3349611/199274588-85f39fa1-8401-41f5-b0eb-4059a5e45007.png)
 

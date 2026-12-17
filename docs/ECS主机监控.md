@@ -20,6 +20,35 @@
 - 在Web页面点击`Node 云主机监控/自建主机管理`，点击`新增`，根据需要即可增加需要监控的自建主机，支持增删改查与批量操作（脚本）。
 ##### 3. 配置Prometheus
 - 点击`ECS 云主机监控/Prometheus 配置`，根据需要来生成各云账号、系统（均支持多选）的Prometheus配置信息（**有自建主机记得复选上`selfnode_exporter`**），复制配置后，追加到`prometheus.yml`的末尾，重启Prometheus即可。
+##### 3.1 配置Prometheus（HTTP SD 方式，可选）
+如果 Prometheus 不方便访问 Consul，可以在 `ECS 云主机监控/Prometheus 配置` 页面将服务发现方式切换为 `HTTP SD`，填写 TenSunS 地址后点击 `生成配置`。也可以直接参考：
+
+```yaml
+  - job_name: node_exporter
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    http_sd_configs:
+      - url: 'http://<TenSunS>:1026/api/sd/node'
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [os]
+        regex: linux
+        action: keep
+
+  - job_name: windows_exporter
+    scrape_interval: 15s
+    scrape_timeout: 5s
+    http_sd_configs:
+      - url: 'http://<TenSunS>:1026/api/sd/node'
+        refresh_interval: 30s
+    relabel_configs:
+      - source_labels: [os]
+        regex: windows
+        action: keep
+```
+
+完整说明见 [Prometheus HTTP SD 服务发现](Prometheus%20HTTP%20SD服务发现.md)。
+
 ##### 4. 查看Prometheus
 - 在Prometheus的Web页面中，点击`Status-Targets`，能看到新增的Job即表示数据同步到Prometheus。
 ##### 5. 导入Node Exporter Dashboard

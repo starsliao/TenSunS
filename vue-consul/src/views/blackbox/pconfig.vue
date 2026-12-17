@@ -1,5 +1,14 @@
 <template>
   <div class="app-container">
+    <el-radio-group v-model="sd_type" class="filter-item">
+      <el-radio-button label="consul">Consul SD</el-radio-button>
+      <el-radio-button label="http">HTTP SD</el-radio-button>
+    </el-radio-group>
+    <el-input v-if="sd_type === 'http'" v-model="sd_host" placeholder="TenSunS IP端口" clearable style="width: 190px;"
+      class="filter-item" />&nbsp;&nbsp;
+    <el-button class="filter-item" type="primary" icon="el-icon-magic-stick" @click="fetchPconfig">
+      生成配置
+    </el-button>
     <el-button v-clipboard:copy="pconfig" v-clipboard:success="onCopy" v-clipboard:error="onError" class="filter-item" type="warning" icon="el-icon-document-copy">
       复制配置
     </el-button>
@@ -13,6 +22,8 @@ export default {
   data() {
     return {
       listLoading: false,
+      sd_type: 'consul',
+      sd_host: '',
       pconfig: ''
     }
   },
@@ -31,7 +42,7 @@ export default {
     },
     fetchPconfig() {
       this.listLoading = true
-      getPconfig().then(response => {
+      getPconfig({ sd_type: this.sd_type, sd_host: this.sd_host }).then(response => {
         this.pconfig = response.pconfig
         this.listLoading = false
       })

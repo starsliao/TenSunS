@@ -4,6 +4,12 @@ consul_token = os.environ.get('consul_token','0a79caed-8a45-49b9-97a6-86e50e12b2
 consul_url = os.environ.get('consul_url','http://10.5.148.67:8500/v1')
 admin_passwd = os.environ.get('admin_passwd','123456')
 log_level = os.environ.get('log_level','INFO')
+# Prometheus HTTP SD: optional static bearer token and snapshot TTL (seconds).
+sd_token = os.environ.get('sd_token','')
+try:
+    sd_refresh_interval = max(int(os.environ.get('sd_refresh_interval','30') or 30), 5)
+except ValueError:
+    sd_refresh_interval = 30
 
 vendors = {'alicloud': '阿里云','tencent_cloud': '腾讯云','huaweicloud': '华为云', 'awscloud': 'AWS云'}
 # https://aws.amazon.com/cn/about-aws/global-infrastructure/regional-product-services

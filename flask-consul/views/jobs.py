@@ -78,6 +78,9 @@ class Jobs(Resource):
         job_dict = args['job_dict']
         job_status = job_dict['dialogStatus']
         if job_status == 'create':
+            unsupported = {'kafka','es','lightserver'} & set(job_dict.get('restype', []))
+            if unsupported and job_dict['vendor'] not in ['alicloud','tencent_cloud','huaweicloud']:
+                return {'code': 50000, 'data': 'KAFKA/ES/轻量服务器目前仅支持阿里云、腾讯云、华为云！'}
             ak = job_dict['ak']
             sk = job_dict['sk']
             consul_kv.put_aksk(job_dict['vendor'],job_dict['account'],ak,sk)

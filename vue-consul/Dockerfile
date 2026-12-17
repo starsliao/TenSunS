@@ -1,4 +1,5 @@
-FROM registry.cn-shenzhen.aliyuncs.com/starsl/node:14-alpine AS builder
+FROM node:18-alpine AS builder
+ENV NODE_OPTIONS=--openssl-legacy-provider
 ADD . /vue
 WORKDIR /vue
 RUN npm install --registry=https://registry.npmmirror.com && npm run build:prod

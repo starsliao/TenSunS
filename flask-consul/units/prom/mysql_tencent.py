@@ -1,10 +1,11 @@
-import json
+import json,traceback
 from tencentcloud.common import credential
 from tencentcloud.common.profile.client_profile import ClientProfile
 from tencentcloud.common.profile.http_profile import HttpProfile
 from tencentcloud.monitor.v20180724 import monitor_client, models
 from datetime import datetime,timedelta
 from units import consul_kv
+from units.config_log import *
 
 def exporter(vendor,account,region):
     ak,sk = consul_kv.get_aksk(vendor,account)
@@ -27,13 +28,18 @@ def exporter(vendor,account,region):
             params = {"Namespace":"QCE/CDB","MetricName":i,"Period":60,"StartTime":starttime,"Instances":ins_list}
             req.from_json_string(json.dumps(params))
             resp = client.GetMonitorData(req)
-            metric_list = resp.DataPoints
+            metric_list = resp.DataPoints or []
             for metrics in metric_list:
-                iid = metrics.Dimensions[0].Value
-                value = metrics.Values[-1]
-                ts = metrics.Timestamps[-1]*1000
-                prom_metric_name = metric_name_dict[i][0].split()[2]
-                metric_name_dict[i].append(f'{prom_metric_name}{{iid="{iid}"}} {float(value)} {ts}')
+                try:
+                    if not metrics.Dimensions or not metrics.Values or not metrics.Timestamps:
+                        continue
+                    iid = metrics.Dimensions[0].Value
+                    value = metrics.Values[-1]
+                    ts = metrics.Timestamps[-1]*1000
+                    prom_metric_name = metric_name_dict[i][0].split()[2]
+                    metric_name_dict[i].append(f'{prom_metric_name}{{iid="{iid}"}} {float(value)} {ts}')
+                except Exception as e:
+                    logger.error(f"【mysql_tencent：prom-metrics-ERROR】{e}\n{traceback.format_exc()}")
     prom_metric_list = []
     for x in metric_name_dict.values():
         prom_metric_list = prom_metric_list + x

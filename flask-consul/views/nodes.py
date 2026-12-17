@@ -72,6 +72,8 @@ class Nodes(Resource):
         if stype == 'config':
             args = parser.parse_args()
             services_dict = args['services_dict']
+            if services_dict.get('sd_type') == 'http':
+                return gen_config.ecs_http_sd_config(services_dict['services_list'], services_dict.get('ostype_list', []), services_dict.get('sd_host',''))
             return gen_config.ecs_config(services_dict['services_list'],services_dict['ostype_list'])
         elif stype == 'cstecs':
             args = parser.parse_args()

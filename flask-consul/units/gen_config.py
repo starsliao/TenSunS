@@ -1,3 +1,5 @@
+import re
+
 from config import consul_token,consul_url
 
 def redis_config(region_list,cm_exporter,services_list,exporter):
@@ -72,6 +74,92 @@ def redis_config(region_list,cm_exporter,services_list,exporter):
         return {'code': 20000,'configs': exporter_config + configs }
     else:
         return {'code': 20000,'configs': configs }
+
+
+def kafka_config(services_list):
+    consul_server = consul_url.split("/")[2]
+    configs = f"""
+  - job_name: kafka_exporter
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: /metrics
+    consul_sd_configs:
+      - server: '{consul_server}'
+        token: '{consul_token}'
+        refresh_interval: 30s
+        services: {services_list}
+    relabel_configs:
+      - source_labels: [__meta_consul_tags]
+        regex: .*OFF.*
+        action: drop
+      - source_labels: [__meta_consul_service_metadata_exporter]
+        regex: .+
+        action: keep
+      - source_labels: [__meta_consul_service_metadata_exporter]
+        regex: (.*)
+        target_label: __address__
+        replacement: $1
+      - source_labels: ['__meta_consul_service_metadata_name']
+        target_label: name
+      - source_labels: ['__meta_consul_service_metadata_vendor']
+        target_label: vendor
+      - source_labels: ['__meta_consul_service_metadata_region']
+        target_label: region
+      - source_labels: ['__meta_consul_service_metadata_group']
+        target_label: group
+      - source_labels: ['__meta_consul_service_metadata_account']
+        target_label: account
+      - source_labels: ['__meta_consul_service_metadata_iid']
+        target_label: iid
+      - source_labels: ['__meta_consul_service_metadata_instance']
+        target_label: instance
+"""
+    if not services_list:
+        return {'code': 20000,'configs': '请选择需要Prometheus从Consul自动发现的KAFKA组' }
+    return {'code': 20000,'configs': configs }
+
+
+def es_config(services_list):
+    consul_server = consul_url.split("/")[2]
+    configs = f"""
+  - job_name: elasticsearch_exporter
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: /metrics
+    consul_sd_configs:
+      - server: '{consul_server}'
+        token: '{consul_token}'
+        refresh_interval: 30s
+        services: {services_list}
+    relabel_configs:
+      - source_labels: [__meta_consul_tags]
+        regex: .*OFF.*
+        action: drop
+      - source_labels: [__meta_consul_service_metadata_exporter]
+        regex: .+
+        action: keep
+      - source_labels: [__meta_consul_service_metadata_exporter]
+        regex: (.*)
+        target_label: __address__
+        replacement: $1
+      - source_labels: ['__meta_consul_service_metadata_name']
+        target_label: name
+      - source_labels: ['__meta_consul_service_metadata_vendor']
+        target_label: vendor
+      - source_labels: ['__meta_consul_service_metadata_region']
+        target_label: region
+      - source_labels: ['__meta_consul_service_metadata_group']
+        target_label: group
+      - source_labels: ['__meta_consul_service_metadata_account']
+        target_label: account
+      - source_labels: ['__meta_consul_service_metadata_iid']
+        target_label: iid
+      - source_labels: ['__meta_consul_service_metadata_instance']
+        target_label: instance
+"""
+    if not services_list:
+        return {'code': 20000,'configs': '请选择需要Prometheus从Consul自动发现的ES组' }
+    return {'code': 20000,'configs': configs }
 
 def rds_config(region_list,cm_exporter,services_list,exporter):
     region_str = '\n      - '.join([i.replace('/rds','') for i in region_list])
@@ -428,6 +516,121 @@ groups:
     return {"code": 20000, "rules": rules}
 
 
+
+def get_kafkarules():
+    rules = """
+groups:
+- name: KAFKA-Alert
+  rules:
+  - alert: KAFKA_Broker异常
+    expr: kafka_broker_info != 1
+    for: 2m
+    labels:
+      alertype: kafka
+      severity: critical
+    annotations:
+      description: "{{ $labels.name }}：KAFKA Broker异常\\n> {{ $labels.instance }}"
+
+  - alert: KAFKA_消费组无成员
+    expr: kafka_consumergroup_members == 0
+    for: 5m
+    labels:
+      alertype: kafka
+      severity: warning
+    annotations:
+      description: "{{ $labels.name }}：消费组【{{ $labels.consumergroup }}】无成员\\n> {{ $labels.instance }}"
+
+  - alert: KAFKA_消息积压
+    expr: sum(kafka_consumergroup_lag_sum) by (name,consumergroup,topic) > 5000
+    for: 5m
+    labels:
+      alertype: kafka
+      severity: critical
+    annotations:
+      description: "{{ $labels.name }}：消费组【{{ $labels.consumergroup }}】Topic【{{ $labels.topic }}】积压{{ $value | humanize }}条\\n> {{ $labels.instance }}"
+
+  - alert: KAFKA_分区副本异常
+    expr: kafka_topic_partition_under_replicated_partition > 0
+    for: 5m
+    labels:
+      alertype: kafka
+      severity: warning
+    annotations:
+      description: "{{ $labels.name }}：Topic【{{ $labels.topic }}】分区副本异常\\n> {{ $labels.instance }}"
+
+  - alert: KAFKA_Exporter异常
+    expr: up{job="kafka_exporter"} == 0
+    for: 3m
+    labels:
+      alertype: itself
+      severity: critical
+    annotations:
+      description: "{{ $labels.name }}：KAFKA Exporter异常\\n> {{ $labels.instance }}"
+"""
+    return {"code": 20000, "rules": rules}
+
+
+def get_esrules():
+    rules = """
+groups:
+- name: ES-Alert
+  rules:
+  - alert: ES_集群状态异常
+    expr: elasticsearch_cluster_health_status{color="red"} == 1
+    for: 2m
+    labels:
+      alertype: es
+      severity: critical
+    annotations:
+      description: "{{ $labels.name }}：ES集群状态RED\n> {{ $labels.instance }}"
+
+  - alert: ES_集群状态告警
+    expr: elasticsearch_cluster_health_status{color="yellow"} == 1
+    for: 5m
+    labels:
+      alertype: es
+      severity: warning
+    annotations:
+      description: "{{ $labels.name }}：ES集群状态YELLOW\n> {{ $labels.instance }}"
+
+  - alert: ES_存在未分配分片
+    expr: elasticsearch_cluster_health_unassigned_shards > 0
+    for: 5m
+    labels:
+      alertype: es
+      severity: warning
+    annotations:
+      description: "{{ $labels.name }}：存在{{ $value }}个未分配分片\n> {{ $labels.instance }}"
+
+  - alert: ES_JVM堆内存使用率过高
+    expr: elasticsearch_jvm_memory_used_bytes{area="heap"} / elasticsearch_jvm_memory_max_bytes{area="heap"} * 100 > 90
+    for: 5m
+    labels:
+      alertype: es
+      severity: warning
+    annotations:
+      description: "{{ $labels.name }}：JVM堆内存使用率{{ $value | humanize }}%\n> {{ $labels.instance }}"
+
+  - alert: ES_线程池拒绝任务
+    expr: increase(elasticsearch_thread_pool_rejected_count[5m]) > 0
+    for: 5m
+    labels:
+      alertype: es
+      severity: warning
+    annotations:
+      description: "{{ $labels.name }}：线程池【{{ $labels.type }}】拒绝任务\n> {{ $labels.instance }}"
+
+  - alert: ES_Exporter异常
+    expr: up{job="elasticsearch_exporter"} == 0
+    for: 3m
+    labels:
+      alertype: itself
+      severity: critical
+    annotations:
+      description: "{{ $labels.name }}：ES Exporter异常\n> {{ $labels.instance }}"
+"""
+    return {"code": 20000, "rules": rules}
+
 def get_rules():
     rules = """
 groups:
@@ -553,3 +756,167 @@ groups:
       description: "{{ $labels.job }}：异常\\n> {{ $labels.group }}-{{ $labels.name }}-{{ $labels.instance }}"
 """
     return {"code": 20000, "rules": rules}
+
+# ---------------------------------------------------------------------------
+# Prometheus HTTP Service Discovery (http_sd_configs) configurations
+# ---------------------------------------------------------------------------
+
+def _sd_url(resource, sd_host):
+    sd_host = (sd_host or '').strip() or 'tensuns:1026'
+    if not sd_host.lower().startswith(('http://', 'https://')):
+        sd_host = f'http://{sd_host}'
+    return f'{sd_host.rstrip("/")}/api/sd/{resource}'
+
+
+def _sd_services_keep(services_list):
+    services_list = [item for item in (services_list or []) if item]
+    if not services_list:
+        return ''
+    pattern = '|'.join([re.escape(item) for item in services_list])
+    return f"""
+      - source_labels: [service]
+        regex: '({pattern})'
+        action: keep"""
+
+
+def _sd_job(job_name, resource, sd_host, services_list=None, metrics_path=None,
+            scrape_interval='15s', scrape_timeout='10s', relabel_configs=''):
+    metrics_line = f"\n    metrics_path: {metrics_path}" if metrics_path else ''
+    return f"""
+  - job_name: {job_name}
+    scrape_interval: {scrape_interval}
+    scrape_timeout: {scrape_timeout}{metrics_line}
+    http_sd_configs:
+      - url: '{_sd_url(resource, sd_host)}'
+        refresh_interval: 30s
+    relabel_configs:{_sd_services_keep(services_list)}{relabel_configs}"""
+
+
+def _cloud_metrics_job(job_name, region_list, cm_exporter, suffix, metrics_path_prefix):
+    region_str = '\n      - '.join([item.replace(suffix, '') for item in region_list])
+    return f"""
+  - job_name: '{job_name}'
+    scrape_interval: 30s
+    scrape_timeout: 15s
+    static_configs:
+    - targets:
+      - {region_str}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __metrics_path__
+        regex: (.*)
+        replacement: {metrics_path_prefix}/${{1}}
+      - target_label: __address__
+        replacement: {cm_exporter}
+"""
+
+
+def redis_http_sd_config(region_list, cm_exporter, services_list, exporter, sd_host=''):
+    exporter_config = _cloud_metrics_job('TenSunS-REDIS', region_list, cm_exporter, '/redis', '/api/cloud_redis_metrics')
+    if not services_list:
+        return {'code': 20000, 'configs': '请选择需要Prometheus通过HTTP SD自动发现的REDIS组' }
+    if exporter == '':
+        return {'code': 20000, 'configs': '您已经选择了需要Prometheus通过HTTP SD自动发现的REDIS组，\n请输入Redis_Exporter的地址和端口，例如：10.0.0.26:9121' }
+    if region_list and cm_exporter == '':
+        return {'code': 20000, 'configs': '您已经选择了需要从云监控采集基础指标(CPU、内存、云资源使用率)的REDIS组，\n请输入TenSunS地址和端口，例如：10.0.0.26:1026' }
+    relabel_configs = f"""
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: {exporter}"""
+    configs = _sd_job('redis_exporter', 'redis', sd_host, services_list,
+                      metrics_path='/scrape', relabel_configs=relabel_configs)
+    if region_list:
+        return {'code': 20000, 'configs': exporter_config + configs }
+    return {'code': 20000, 'configs': configs }
+
+
+def rds_http_sd_config(region_list, cm_exporter, services_list, exporter, sd_host=''):
+    exporter_config = _cloud_metrics_job('TenSunS-MySQL', region_list, cm_exporter, '/rds', '/api/cloud_mysql_metrics')
+    if not services_list:
+        return {'code': 20000, 'configs': '请选择需要Prometheus通过HTTP SD自动发现的MySQL组' }
+    if exporter == '':
+        return {'code': 20000, 'configs': '您已经选择了需要Prometheus通过HTTP SD自动发现的MySQL组，\n请输入Mysql_Exporter的地址和端口，例如：10.0.0.26:9104' }
+    if region_list and cm_exporter == '':
+        return {'code': 20000, 'configs': '您已经选择了需要从云监控采集基础指标(CPU、内存、磁盘、IO)的MySQL组，\n请输入TenSunS地址和端口，例如：10.0.0.26:1026' }
+    relabel_configs = f"""
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: {exporter}"""
+    configs = _sd_job('multi_mysqld_exporter', 'mysql', sd_host, services_list,
+                      metrics_path='/probe', scrape_timeout='5s', relabel_configs=relabel_configs)
+    if region_list:
+        return {'code': 20000, 'configs': exporter_config + configs }
+    return {'code': 20000, 'configs': configs }
+
+
+def ecs_http_sd_config(services_list, ostype_list, sd_host=''):
+    job_dict = {'linux': 'node_exporter', 'windows': 'windows_exporter'}
+    configs = ''
+    for ostype in ostype_list:
+        relabel_configs = f"""
+      - source_labels: [os]
+        regex: {ostype}
+        action: keep"""
+        configs += _sd_job(job_dict[ostype], 'node', sd_host, services_list,
+                            relabel_configs=relabel_configs)
+    return {'code': 20000, 'configs': configs }
+
+
+def es_http_sd_config(services_list, sd_host=''):
+    if not services_list:
+        return {'code': 20000, 'configs': '请选择需要Prometheus通过HTTP SD自动发现的ES组' }
+    relabel_configs = """
+      - source_labels: [exporter]
+        regex: .+
+        action: keep
+      - source_labels: [exporter]
+        target_label: __address__"""
+    return {'code': 20000, 'configs': _sd_job('elasticsearch_exporter', 'es', sd_host, services_list,
+                                              metrics_path='/metrics', relabel_configs=relabel_configs) }
+
+
+def kafka_http_sd_config(services_list, sd_host=''):
+    if not services_list:
+        return {'code': 20000, 'configs': '请选择需要Prometheus通过HTTP SD自动发现的KAFKA组' }
+    relabel_configs = """
+      - source_labels: [exporter]
+        regex: .+
+        action: keep
+      - source_labels: [exporter]
+        target_label: __address__"""
+    return {'code': 20000, 'configs': _sd_job('kafka_exporter', 'kafka', sd_host, services_list,
+                                              metrics_path='/metrics', relabel_configs=relabel_configs) }
+
+
+def lightserver_http_sd_config(services_list, ostype_list, sd_host=''):
+    job_dict = {'linux': 'node_exporter', 'windows': 'windows_exporter'}
+    configs = ''
+    for ostype in ostype_list:
+        relabel_configs = f"""
+      - source_labels: [os]
+        regex: {ostype}
+        action: keep"""
+        configs += _sd_job(job_dict[ostype], 'lightserver', sd_host, services_list,
+                            relabel_configs=relabel_configs)
+    return {'code': 20000, 'configs': configs }
+
+
+def blackbox_http_sd_config(sd_host=''):
+    relabel_configs = """
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [module]
+        target_label: __param_module
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115"""
+    return {'code': 20000, 'pconfig': _sd_job("'blackbox_exporter'", 'blackbox', sd_host,
+                                               metrics_path='/probe', scrape_timeout='5s',
+                                               relabel_configs=relabel_configs) }

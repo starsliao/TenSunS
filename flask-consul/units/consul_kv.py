@@ -1,15 +1,24 @@
 # -*- coding:utf-8 -*-
-import requests,json,sys,os
+import requests,json,sys,os,threading
 from base64 import b64decode
 from config import consul_token,consul_url
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 #import myaes
 
 headers = {'X-Consul-Token': consul_token}
+CONSUL_TIMEOUT = 15
+_session_local = threading.local()
+
+def get_session():
+    if not hasattr(_session_local, 'session'):
+        session = requests.Session()
+        session.headers.update(headers)
+        _session_local.session = session
+    return _session_local.session
 
 def get_value(path):
     url = f'{consul_url}/kv/{path}?raw'
-    response = requests.get(url, headers=headers)
+    response = get_session().get(url, timeout=CONSUL_TIMEOUT)
     response.encoding='utf-8'
     if response.status_code == 200:
         return response.json()
@@ -17,7 +26,7 @@ def get_value(path):
         return {}
 def get_kv_dict(path):
     url = f'{consul_url}/kv/{path}?recurse'
-    response = requests.get(url, headers=headers)
+    response = get_session().get(url, timeout=CONSUL_TIMEOUT)
     response.encoding='utf-8'
     if response.status_code == 200 and response.text != '':
         info = response.json()
@@ -30,7 +39,7 @@ def get_kv_dict(path):
         return {}
 def get_keys_list(path):
     url = f'{consul_url}/kv/{path}?keys'
-    response = requests.get(url, headers=headers)
+    response = get_session().get(url, timeout=CONSUL_TIMEOUT)
     response.encoding='utf-8'
     if response.status_code == 200:
         return response.json()
@@ -39,19 +48,19 @@ def get_keys_list(path):
 def put_kv(path,value):
     url = f'{consul_url}/kv/{path}'
     payload = json.dumps(value,ensure_ascii=False).encode("utf-8")
-    response = requests.put(url, headers=headers, data=payload)
+    response = get_session().put(url, data=payload, timeout=CONSUL_TIMEOUT)
     return response.json()
 
 def del_key(path):
     url = f'{consul_url}/kv/{path}'
-    response = requests.delete(url, headers=headers)
+    response = get_session().delete(url, timeout=CONSUL_TIMEOUT)
     if response.status_code == 200:
         return response.json()
     else:
         return None
 def del_key_all(path):
     url = f'{consul_url}/kv/{path}?recurse=true'
-    response = requests.delete(url, headers=headers)
+    response = get_session().delete(url, timeout=CONSUL_TIMEOUT)
     if response.status_code == 200:
         return response.json()
     else:
@@ -62,7 +71,7 @@ def get_res_services(job_id):
     service = f'{cloud}_{account}_{itype}'
     region = f'and "{region}" in Tags'
     url = f'{consul_url}/agent/services?filter=Service == "{service}" {region}'
-    response = requests.get(url, headers=headers)
+    response = get_session().get(url, timeout=CONSUL_TIMEOUT)
     if response.status_code == 200:
         info = response.json()
         res_list = [i['Meta'] for i in info.values()]
@@ -72,7 +81,7 @@ def get_res_services(job_id):
  
 def get_services_meta(services_name):
     url = f'{consul_url}/agent/services?filter=Service == "{services_name}"'
-    response = requests.get(url, headers=headers)
+    response = get_session().get(url, timeout=CONSUL_TIMEOUT)
     if response.status_code == 200:
         info = response.json()
         ecs_list = [i['Meta'] for i in info.values()]
@@ -83,7 +92,7 @@ def get_services_meta(services_name):
 def get_services_list_by_region(services_name,region):
     region = f'and "{region}" in Tags and "ON" in Tags'
     url = f'{consul_url}/agent/services?filter=Service == "{services_name}" {region}'
-    response = requests.get(url, headers=headers)
+    response = get_session().get(url, timeout=CONSUL_TIMEOUT)
     if response.status_code == 200:
         info = response.json()
         res_list = info.keys()

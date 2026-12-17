@@ -11,13 +11,13 @@ def w2consul(vendor,account,region,ecs_dict):
     service_name = f'{vendor}_{account}_ecs'
     params = {'filter': f'Service == "{service_name}" and "{region}" in Tags and Meta.account == "{account}"'}
     try:
-        consul_ecs_iid_list = requests.get(geturl, headers=headers, params=params).json().keys()
+        consul_ecs_iid_list = requests.get(geturl, headers=headers, params=params, timeout=15).json().keys()
     except:
         consul_ecs_iid_list = []
         
     #在consul中删除云厂商不存在的ecs
     for del_ecs in [x for x in consul_ecs_iid_list if x not in ecs_dict.keys()]:
-        dereg = requests.put(f'{delurl}/{del_ecs}', headers=headers)
+        dereg = requests.put(f'{delurl}/{del_ecs}', headers=headers, timeout=15)
         if dereg.status_code == 200:
             logger.info(f"code: 20000, data: {account}-删除成功！")
         else:
@@ -81,7 +81,7 @@ def w2consul(vendor,account,region,ecs_dict):
                     ecstag_dict[ecstag.Key] = ecstag.Value
             data['Meta'].update(ecstag_dict)
         
-        reg = requests.put(puturl, headers=headers, data=json.dumps(data))
+        reg = requests.put(puturl, headers=headers, data=json.dumps(data), timeout=15)
         if reg.status_code == 200:
             pass
         else:

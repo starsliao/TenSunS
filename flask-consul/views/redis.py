@@ -62,6 +62,8 @@ class Redis(Resource):
         if stype == 'redispconfig':
             args = parser.parse_args()
             services_dict = args['services_dict']
+            if services_dict.get('sd_type') == 'http':
+                return gen_config.redis_http_sd_config(services_dict['jobredis_list'],services_dict['cm_exporter'],services_dict['services_list'],services_dict['exporter'],services_dict.get('sd_host',''))
             return gen_config.redis_config(services_dict['jobredis_list'],services_dict['cm_exporter'],services_dict['services_list'],services_dict['exporter'])
         elif stype == 'cstredis':
             args = parser.parse_args()
