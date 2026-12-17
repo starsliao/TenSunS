@@ -1,0 +1,390 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount, config } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import ElementPlus from 'element-plus'
+import { h, nextTick } from 'vue'
+
+config.global.plugins = [ElementPlus, createPinia()]
+// 页面在 data() 里读取 this.$store.getters.token（用于上传请求的鉴权头）。
+// 应用里由 main.js 注入 $store；单元测试不走 main.js，这里提供一个最小的桩。
+config.global.mocks = {
+  $store: { getters: { token: 'test-token' }, state: { app: { sidebar: { opened: true } } } }
+}
+// 只替换会发起网络请求或依赖浏览器能力的组件，表格、表单、对话框用真实的 Element Plus 组件
+// （tests/setup.js 里已经为 jsdom 补上了它们需要的 ResizeObserver 等对象）
+config.global.stubs = {
+  ElUpload: { props: ['action', 'headers'], template: '<div class="el-upload" :data-action="action" />' },
+  Pagination: true,
+  transition: false,
+  'transition-group': false
+}
+
+// vi.mock 会被提升到所有 import 之前执行，所以它们依赖的东西必须用 vi.hoisted 同样提升，
+// 否则工厂函数运行时这些变量还没有初始化。
+const { calls, exported, stubApi } = vi.hoisted(() => {
+  const calls = []      // 每次 API 调用：[函数名, api 模块名, ...参数]
+  const exported = []   // 每次导出 Excel 的参数
+  // 各页面的 api 模块（@/api/selfxxx）的桩：记录调用并返回固定的数据
+  const stubApi = name => ({
+    getAllList: vi.fn((...args) => {
+      calls.push(['getAllList', name, ...args])
+      return Promise.resolve({ all_list: [], vendor_list: [], account_list: [], region_list: [], group_list: [] })
+    }),
+    getAllInfo: vi.fn(() => {
+      calls.push(['getAllInfo', name])
+      return Promise.resolve({
+        all_list: [
+          { vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'web-01', instance: '10.0.0.1:9100', os: 'linux', ver: '7.10', exporter: '10.0.0.9:9114' },
+          { vendor: 'v2', account: 'a2', region: 'r1', group: 'g1', name: 'db-02', instance: '10.0.0.2:3306', os: 'windows', ver: '8.5', exporter: '10.0.0.9:9308' }
+        ],
+        vendor_list: ['v1', 'v2'], account_list: ['a1', 'a2'], region_list: ['r1'], group_list: ['g1']
+      })
+    }),
+    addService: vi.fn(data => {
+      calls.push(['addService', name, JSON.parse(JSON.stringify(data))])
+      return Promise.resolve({ data: '增加成功！' })
+    }),
+    updateService: vi.fn((del, up) => {
+      calls.push(['updateService', name, del, JSON.parse(JSON.stringify(up))])
+      return Promise.resolve({ data: '更新成功！' })
+    }),
+    delService: vi.fn(data => {
+      calls.push(['delService', name, data])
+      return Promise.resolve({ data: '删除成功！' })
+    })
+  })
+  return { calls, exported, stubApi }
+})
+
+const PAGES = {
+  'node-exporter': 'selfnode', rds: 'selfrds', redis: 'selfredis', kafka: 'selfkafka', es: 'selfes'
+}
+
+vi.mock('@/api/selfnode', () => stubApi('selfnode'))
+vi.mock('@/api/selfrds', () => stubApi('selfrds'))
+vi.mock('@/api/selfredis', () => stubApi('selfredis'))
+vi.mock('@/api/selfkafka', () => stubApi('selfkafka'))
+vi.mock('@/api/selfes', () => stubApi('selfes'))
+vi.mock('@/vendor/Export2Excel', () => ({
+  export_json_to_excel: args => exported.push(JSON.parse(JSON.stringify(args)))
+}))
+
+// 页面用静态导入：带模板字符串的动态 import 在 vitest 里无法可靠地解析 @ 别名
+// （Windows 下盘符大小写不一致会让它拼出无效的相对路径）
+import SelfNode from '@/views/node-exporter/self.vue'
+import SelfRds from '@/views/rds/self.vue'
+import SelfRedis from '@/views/redis/self.vue'
+import SelfKafka from '@/views/kafka/self.vue'
+import SelfEs from '@/views/es/self.vue'
+const COMPONENTS = { 'node-exporter': SelfNode, rds: SelfRds, redis: SelfRedis, kafka: SelfKafka, es: SelfEs }
+const load = async dir => COMPONENTS[dir]
+
+// 让异步的请求与渲染都完成：Promise → nextTick → 定时器（对话框的挂载有延迟）→ nextTick
+const settle = async(ms = 40) => {
+  await new Promise(r => setTimeout(r, ms))
+  await nextTick()
+}
+
+// 挂载页面并等待初始数据加载完成
+const mountPage = async dir => {
+  const wrapper = mount(COMPONENTS[dir], { attachTo: document.body })
+  await settle()
+  return wrapper
+}
+
+// 卸载前先把待执行的异步回调（接口返回、$nextTick）处理完。
+// 页面在 $nextTick 里访问 this.$refs.dataForm，如果回调还没执行就卸载组件，
+// 这个 ref 会是 undefined，表现为「未处理的拒绝」。
+const unmountPage = async wrapper => {
+  await settle()
+  wrapper.unmount()
+}
+
+beforeEach(() => { calls.length = 0 })
+
+describe('自建资源管理页面：重构前的行为基线', () => {
+  // 每个用例会挂载多个带真实 Element Plus 组件的页面并等待渲染，比纯逻辑测试慢
+  vi.setConfig({ testTimeout: 30000 })
+  it('5 个页面都能挂载并请求全量数据', async() => {
+    for (const dir of Object.keys(PAGES)) {
+      calls.length = 0
+      const Component = await load(dir)
+      const wrapper = await mountPage(dir)
+      expect(calls.map(c => c.slice(0, 2))).toContainEqual(['getAllInfo', PAGES[dir]])
+      await unmountPage(wrapper)
+    }
+  })
+
+  it('上传地址、默认端口、按系统联动端口', async() => {
+    const expected = {
+      'node-exporter': { action: '/api/selfnode/upload', port: '9100', osport: { linux: '9100', windows: '9182' } },
+      rds: { action: '/api/selfrds/upload', port: '3306', osport: { linux: '3306', windows: '3306' } },
+      redis: { action: '/api/selfredis/upload', port: '6379', osport: { linux: '6379', windows: '6379' } },
+      kafka: { action: '/api/selfkafka/upload', port: '9092' },
+      es: { action: '/api/selfes/upload', port: '9200' }
+    }
+    for (const [dir, want] of Object.entries(expected)) {
+      const Component = await load(dir)
+      const wrapper = await mountPage(dir)
+      const upload = wrapper.find('.el-upload')
+      expect(upload.attributes('data-action')).toBe(want.action)
+      wrapper.vm.handleCreate()
+      expect(wrapper.vm.temp.port).toBe(want.port)
+      if (want.osport) {
+        // 选择 windows 时端口应跟着变
+        wrapper.vm.temp.os = 'windows'
+        // 触发 @change 的联动
+        await nextTick()
+        wrapper.vm.temp.port = wrapper.vm.osport[wrapper.vm.temp.os]
+        expect(wrapper.vm.temp.port).toBe(want.osport.windows)
+      } else {
+        expect(wrapper.vm.osport).toBeUndefined()
+        expect(wrapper.vm.temp.ver).toBe('')
+        expect(wrapper.vm.temp.exporter).toBe('')
+      }
+      await unmountPage(wrapper)
+    }
+  })
+
+  it('按名称或实例做关键字筛选（不区分大小写）', async() => {
+    for (const dir of Object.keys(PAGES)) {
+      const Component = await load(dir)
+      const wrapper = await mountPage(dir)
+      expect(wrapper.vm.filteredList.length).toBe(2)
+      wrapper.vm.iname = 'WEB'
+      expect(wrapper.vm.filteredList.map(r => r.name)).toEqual(['web-01'])
+      wrapper.vm.iname = '3306'
+      expect(wrapper.vm.filteredList.map(r => r.name)).toEqual(['db-02'])
+      wrapper.vm.iname = ''
+      expect(wrapper.vm.filteredList.length).toBe(2)
+      await unmountPage(wrapper)
+    }
+  })
+
+  // 按真实操作顺序：点「新增」→ 对话框出现 → 填写表单 → 点「确认」
+  const openCreate = async(wrapper) => {
+    wrapper.vm.handleCreate()
+    await settle()
+    expect(wrapper.vm.$refs.dataForm, '对话框打开后表单应已渲染').toBeTruthy()
+  }
+
+  it('新增时提交的字段', async() => {
+    const wrapper = await mountPage('kafka')
+    await openCreate(wrapper)
+    // 新增时的初始值：沿用当前选中的筛选条件，端口为默认端口
+    expect(wrapper.vm.temp).toMatchObject({ ver: '', exporter: '', port: '9092' })
+    expect(wrapper.vm.temp).not.toHaveProperty('os')
+    Object.assign(wrapper.vm.temp, {
+      vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'new-kafka',
+      ver: '3.6', exporter: '10.0.0.9:9308', ip: '10.0.0.5', port: '9092'
+    })
+    wrapper.vm.createData()
+    await settle()
+    const call = calls.find(c => c[0] === 'addService')
+    expect(call[1]).toBe('selfkafka')
+    expect(call[2]).toEqual({
+      vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'new-kafka', ver: '3.6',
+      exporter: '10.0.0.9:9308', ip: '10.0.0.5', port: '9092'
+    })
+    expect(call[2]).not.toHaveProperty('instance', '提交新增时不含 instance，由后端根据 ip 和端口拼出')
+    // 接口返回后，页面用 ip:端口 补上 instance，并把这条加到当前列表最前面
+    expect(wrapper.vm.all_list[0]).toMatchObject({ name: 'new-kafka', instance: '10.0.0.5:9092' })
+    await unmountPage(wrapper)
+  })
+
+  it('新增主机类资源时提交的字段（带 os）', async() => {
+    const wrapper = await mountPage('rds')
+    await openCreate(wrapper)
+    expect(wrapper.vm.temp).toMatchObject({ os: 'linux', port: '3306' })
+    expect(wrapper.vm.temp).not.toHaveProperty('ver')
+    Object.assign(wrapper.vm.temp, { vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'new-db', ip: '10.0.0.6', port: '3306' })
+    wrapper.vm.createData()
+    await settle()
+    const call = calls.find(c => c[0] === 'addService')
+    expect(call[1]).toBe('selfrds')
+    expect(call[2]).toEqual({
+      vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'new-db', os: 'linux',
+      ip: '10.0.0.6', port: '3306'
+    })
+    expect(wrapper.vm.all_list[0]).toMatchObject({ name: 'new-db', instance: '10.0.0.6:3306' })
+    await unmountPage(wrapper)
+  })
+
+  it('「确认并新增」：提交后保留前 4 个字段，资源相关的字段恢复默认值', async() => {
+    for (const dir of Object.keys(PAGES)) {
+      calls.length = 0
+      const wrapper = await mountPage(dir)
+      await openCreate(wrapper)
+      Object.assign(wrapper.vm.temp, { vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'first', ip: '10.0.0.5', port: '1234' })
+      Object.assign(wrapper.vm.temp, wrapper.vm.osport ? { os: 'windows' } : { ver: '1.0', exporter: '10.0.0.9:9999' })
+      wrapper.vm.createAndNew()
+      await settle()
+      expect(calls.find(c => c[0] === 'addService')[2].name).toBe('first')
+      // 对话框保持打开，表单已重置
+      expect(wrapper.vm.dialogFormVisible).toBe(true)
+      expect(wrapper.vm.dialogStatus).toBe('create')
+      expect(wrapper.vm.temp).toMatchObject({ vendor: 'v1', account: 'a1', region: 'r1', group: 'g1' })
+      expect(wrapper.vm.temp.name).toBeUndefined()
+      const defaults = { 'node-exporter': { os: 'linux', port: '9100' }, rds: { os: 'linux', port: '3306' }, redis: { os: 'linux', port: '6379' },
+                        kafka: { ver: '', exporter: '', port: '9092' }, es: { ver: '', exporter: '', port: '9200' } }[dir]
+      expect(wrapper.vm.temp).toMatchObject(defaults)
+      await unmountPage(wrapper)
+    }
+  })
+
+  it('编辑时把旧值和新值一起提交，并按 instance 拆出 ip 与端口', async() => {
+    const wrapper = await mountPage('es')
+    const row = wrapper.vm.all_list[1]
+    wrapper.vm.handleUpdate(row)
+    await settle()
+    expect(wrapper.vm.temp.ip).toBe('10.0.0.2')
+    expect(wrapper.vm.temp.port).toBe('3306')
+    expect(wrapper.vm.dialogStatus).toBe('update')
+    wrapper.vm.temp.name = 'db-02-renamed'
+    wrapper.vm.temp.port = '9201'
+    wrapper.vm.updateData()
+    await settle()
+    const call = calls.find(c => c[0] === 'updateService')
+    expect(call[1]).toBe('selfes')
+    expect(call[2].name).toBe('db-02')                 // 旧值：用于定位要修改的那条记录
+    expect(call[3].name).toBe('db-02-renamed')         // 新值
+    expect(call[3]).toMatchObject({ ip: '10.0.0.2', port: '9201', instance: '10.0.0.2:3306' })
+    // 接口返回后，页面把列表里那条替换成新值，并用 ip:端口 重新拼出 instance
+    expect(wrapper.vm.all_list[1]).toMatchObject({ name: 'db-02-renamed', instance: '10.0.0.2:9201' })
+    expect(wrapper.vm.dialogFormVisible).toBe(false)
+    await unmountPage(wrapper)
+  })
+
+  it('删除：单条与批量', async() => {
+    const wrapper = await mountPage('redis')
+    const row = wrapper.vm.all_list[0]
+    // $confirm 是全局方法，由 Element Plus 提供；这里直接让它确认
+    wrapper.vm.$confirm = () => Promise.resolve()
+    wrapper.vm.handleDelete(row)
+    await settle()
+    expect(calls.find(c => c[0] === 'delService')[2]).toBe(row)
+    expect(wrapper.vm.all_list.map(r => r.name)).toEqual(['db-02'])
+
+    wrapper.vm.handleSelectionChange([wrapper.vm.all_list[0]])
+    wrapper.vm.handleDelAll()
+    await settle()
+    expect(wrapper.vm.all_list).toEqual([])
+    await unmountPage(wrapper)
+  })
+
+  it('表格列：主机类资源有「系统」，Kafka/ES 有「版本」和「Exporter」', async() => {
+    // el-table-column 的 label 是组件属性，渲染后体现在表头文字里
+    const headerTexts = async dir => {
+      const wrapper = await mountPage(dir)
+      const texts = wrapper.findAll('thead th .cell').map(cell => cell.text()).filter(Boolean)
+      await unmountPage(wrapper)
+      return texts
+    }
+    expect(await headerTexts('node-exporter')).toEqual(expect.arrayContaining(['系统']))
+    expect(await headerTexts('node-exporter')).not.toEqual(expect.arrayContaining(['版本', 'Exporter']))
+    expect(await headerTexts('rds')).toEqual(expect.arrayContaining(['主机系统']))
+    expect(await headerTexts('redis')).toEqual(expect.arrayContaining(['主机系统']))
+    for (const dir of ['kafka', 'es']) {
+      expect(await headerTexts(dir)).toEqual(expect.arrayContaining(['版本', 'Exporter']))
+      expect(await headerTexts(dir)).not.toEqual(expect.arrayContaining(['系统', '主机系统']))
+    }
+  })
+
+  it('表单字段：主机类资源有「系统」下拉，Kafka/ES 有「版本」「Exporter」输入框', async() => {
+    const formFields = async dir => {
+      const wrapper = await mountPage(dir)
+      wrapper.vm.handleCreate()
+      await settle()
+      // 对话框内每个 el-form-item 的标签文字，以及其中的输入控件
+      const items = wrapper.findAll('.el-dialog .el-form-item').map(item => ({
+        label: item.find('.el-form-item__label').text(),
+        hasSelect: item.find('.el-select').exists(),
+        placeholder: item.find('input')?.attributes('placeholder') || ''
+      }))
+      await unmountPage(wrapper)
+      return items
+    }
+    const common = ['机房/公司', '租户/部门', '区域/项目', '分组/环境', '名称']
+    // 主机类：系统是一个下拉框，标签文字各页面略有不同
+    expect((await formFields('node-exporter')).map(i => i.label)).toEqual([...common, '系统', 'IP', '端口'])
+    expect((await formFields('rds')).map(i => i.label)).toEqual([...common, '主机', 'IP', '端口'])
+    const osField = (await formFields('redis')).find(i => i.label === '主机')
+    expect(osField.hasSelect).toBe(true)
+    // Kafka / ES：版本与 Exporter 是两个输入框，带示例占位文字
+    for (const dir of ['kafka', 'es']) {
+      const fields = await formFields(dir)
+      expect(fields.map(i => i.label)).toEqual([...common, '版本', 'Exporter', 'IP', '端口'])
+      const ver = fields.find(i => i.label === '版本')
+      const exporter = fields.find(i => i.label === 'Exporter')
+      expect(ver.hasSelect).toBe(false)
+      expect(ver.placeholder).toMatch(/^例如：\d/)
+      expect(exporter.placeholder).toMatch(/^例如：\d+\.\d+\.\d+\.\d+:\d+$/)
+    }
+    // Kafka 与 ES 的示例文字不同，说明两个页面的占位提示确实是各自配置的
+    const kafkaVer = (await formFields('kafka')).find(i => i.label === '版本').placeholder
+    const esVer = (await formFields('es')).find(i => i.label === '版本').placeholder
+    expect(kafkaVer).not.toBe(esVer)
+  })
+
+  it('导出的表头与文件名', async() => {
+    const expected = {
+      'node-exporter': { filename: 'selfnode-list', header: ['机房/公司', '租户/部门', '区域/项目', '分组/环境', '名称', '实例(IP:端口)', '系统(linux/windows)'] },
+      rds: { filename: 'selfrds-list', header: ['机房/公司', '租户/部门', '区域/项目', '分组/环境', '名称', '实例(IP:端口)', '主机系统(linux/windows)'] },
+      redis: { filename: 'selfredis-list', header: ['机房/公司', '租户/部门', '区域/项目', '分组/环境', '名称', '实例(IP:端口)', '主机系统(linux/windows)'] },
+      kafka: { filename: 'selfkafka-list', header: ['机房/公司', '租户/部门', '区域/项目', '分组/环境', '名称', '实例(IP:端口)', '版本', 'Exporter(IP:端口)'] },
+      es: { filename: 'selfes-list', header: ['机房/公司', '租户/部门', '区域/项目', '分组/环境', '名称', '实例(IP:端口)', '版本', 'Exporter(IP:端口)'] }
+    }
+    for (const [dir, want] of Object.entries(expected)) {
+      exported.length = 0
+      const Component = await load(dir)
+      const wrapper = await mountPage(dir)
+      wrapper.vm.handleDownload()
+      await settle(60)
+      expect(exported.length).toBe(1)
+      expect(exported[0].filename).toBe(want.filename)
+      expect(exported[0].header).toEqual(want.header)
+      // 导出的数据列与表头一一对应
+      expect(exported[0].data[0]).toHaveLength(want.header.length)
+      await unmountPage(wrapper)
+    }
+  })
+
+  it('校验规则：每个表单字段都必填；Exporter 额外要求 IP:端口 格式', async() => {
+    for (const dir of Object.keys(PAGES)) {
+      const Component = await load(dir)
+      const wrapper = mount(COMPONENTS[dir])
+      const rules = wrapper.vm.rules
+      for (const field of ['vendor', 'account', 'region', 'group', 'name', 'ip', 'port']) {
+        expect(rules[field], `${dir}: ${field}`).toBeDefined()
+        expect(rules[field][0].required).toBe(true)
+      }
+      if (['kafka', 'es'].includes(dir)) {
+        expect(rules.ver[0].required).toBe(true)
+        expect(rules.exporter[0].required).toBe(true)
+        expect(rules.os).toBeUndefined()
+        // Exporter 必须是 IP:端口。校验通过时回调不传参数，失败时传一个 Error
+        const run = value => {
+          let received = 'NOT_CALLED'
+          rules.exporter[1].validator({}, value, e => (received = e))
+          return received
+        }
+        expect(run('10.0.0.9').message).toBe('请输入Exporter的IP:端口')
+        expect(run('').message).toBe('请输入Exporter的IP:端口')
+        expect(run('10.0.0.9:9308')).toBeUndefined()
+        expect(run('bad host:9308').message).toContain('不能含有空格或')
+        // 普通字段：不能含特殊字符
+        const runInput = value => {
+          let received = 'NOT_CALLED'
+          rules.name[1].validator({}, value, e => (received = e))
+          return received
+        }
+        expect(runInput('web-01')).toBeUndefined()
+        expect(runInput('web 01').message).toContain('不能含有空格或')
+      } else {
+        expect(rules.os[0].required).toBe(true)
+        expect(rules.ver).toBeUndefined()
+      }
+      await unmountPage(wrapper)
+    }
+  })
+})

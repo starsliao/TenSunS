@@ -135,6 +135,7 @@
 
 <script>
 import { getJmsList, getJmsConfig, postJmsConfig, postJmsSwitch, postJmsSync } from '@/api/jms'
+import { Warning, MagicStick, Edit, QuestionFilled } from '@element-plus/icons-vue'
 export default {
   data() {
     return {

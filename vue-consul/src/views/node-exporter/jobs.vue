@@ -313,6 +313,7 @@
 <script>
 import { getAllJobs, PostJob, DelJob, getGroup } from '@/api/node-exporter'
 import { getCloud, findGroup, PostEditJob } from '@/api/edit'
+import { Delete, Promotion, Edit, Refresh, Warning } from '@element-plus/icons-vue'
 export default {
   data() {
     const validateInput = (rule, value, callback) => {

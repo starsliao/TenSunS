@@ -175,6 +175,7 @@ import waves from '@/directive/waves' // waves directive
 import Pagination from '@/components/Pagination' // secondary package based on el-pagination
 
 import { getAllList, getAllInfo, addService, updateService, delService } from '@/api/blackbox'
+import { Warning, Refresh, Edit, Download, Upload, Delete, Search } from '@element-plus/icons-vue'
 export default {
   name: 'ComplexTable',
   components: { Pagination },
