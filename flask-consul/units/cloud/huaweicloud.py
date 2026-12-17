@@ -27,6 +27,7 @@ from units.cloud import sync_lightserver
 from units.cloud import notify
 from units.config_log import *
 from units import consul_kv,consul_svc
+from units.concurrency import map_concurrent
 
 def exp(account,collect_days,notify_days,notify_amount):
     ak,sk = consul_kv.get_aksk('huaweicloud',account)
@@ -374,6 +375,22 @@ def kafka(account,region):
             offset += limit
 
         exp_dict = _get_exp_dict(account)
+
+        # Topic 数量需要按实例逐个查询（ListInstanceTopics）。实例多时串行调用很慢，
+        # 这里改为有限并发：先一次性取回所有实例的 topic 数，下面的循环只做数据整理。
+        # 单个实例查询失败时保持与原来一致：记一条错误日志，topic 数记为 0。
+        def _get_topicnum(instance):
+            request = ListInstanceTopicsRequest()
+            request.instance_id = instance
+            return client.list_instance_topics(request).to_dict().get('total') or 0
+
+        def _topicnum_failed(instance, error):
+            logger.error(f'kafka topicnum {instance} {error}')
+            return 0
+
+        topic_ids = list(dict.fromkeys(i['instance_id'] for i in info if i.get('instance_id')))  # 去重并保持顺序
+        topicnum_dict = dict(zip(topic_ids, map_concurrent(_get_topicnum, topic_ids, on_error=_topicnum_failed)))
+
         kafka_dict = {}
         for i in info:
             if not i.get('instance_id'):
@@ -395,14 +412,7 @@ def kafka(account,region):
                 'SCALING_FAILED':'变更失败','SHUTDOWN':'已关闭','UPGRADING':'升级中',
                 'ROLLBACK':'回滚中','RESTORING':'恢复中','RECYCLING':'回收中'
             }.get(status_code, status_code)
-            topicnum = 0
-            try:
-                topic_request = ListInstanceTopicsRequest()
-                topic_request.instance_id = i['instance_id']
-                topic_response = client.list_instance_topics(topic_request).to_dict()
-                topicnum = topic_response.get('total') or 0
-            except Exception as e:
-                logger.error(f'kafka topicnum {i["instance_id"]} {e}')
+            topicnum = topicnum_dict.get(i['instance_id'], 0)
             exp = exp_dict.get(i['instance_id'])
             if exp is None:
                 exp = '按量' if i.get('charging_mode', 0) == 0 else '-'

@@ -43,7 +43,7 @@ def add_service(vendor,account,region,group,name,ip,port,os):
         return {"code": 50000, "data": f"名称或IP不能为空！"}
     sid = f"{vendor}/{account}/{region}/{group}@{name}".strip()
     #sid = eval(repr(sid).replace('\\t','').replace('\\n',''))
-    sid = re.sub('[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)+'@rds'
+    sid = re.sub(r'[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)+'@rds'
     instance = f'{ip}:{port}'
     if '//' in sid or sid.startswith('/'):
         return {"code": 50000, "data": f"服务ID【{sid}】首尾不能包含'/'，并且不能包含两个连续的'/'"}
@@ -66,7 +66,7 @@ def add_service(vendor,account,region,group,name,ip,port,os):
 
 def del_service(vendor,account,region,group,name):
     sid = f"{vendor}/{account}/{region}/{group}@{name}".strip()
-    sid = re.sub('[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)+'@rds'
+    sid = re.sub(r'[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)+'@rds'
     reg = requests.put(f'{consul_url}/agent/service/deregister/{sid}', headers=headers)
     if reg.status_code == 200:
         logger.debug(f"【{sid}】删除成功！")

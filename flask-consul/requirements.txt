@@ -1,21 +1,78 @@
-Werkzeug==2.2.3
-itsdangerous==2.1.2
-Jinja2==3.1.6
-MarkupSafe==2.1.5
-click==8.1.7
-flask==2.2.5
+# TenSunS 后端依赖（Python 3.14，全部锁定精确版本）
+#
+# 生成方式：uv pip compile --python-version 3.14 --python-platform x86_64-manylinux_2_28
+# 已验证 x86_64 与 aarch64 两种架构解析出的版本完全一致。
+#
+# 基础镜像必须用 glibc 版本（python:3.14-slim），不能用 alpine：
+#   华为云 SDK 核心（huaweicloudsdkcore）强制依赖 pymongo，而 pymongo 没有 musl wheel，
+#   在 alpine 上只能源码编译。
+#
+# 升级依赖时请整体重新解析并保持两种架构一致：列出直接依赖后，用 uv pip compile 重新生成本文件。
+
+# ── Web 框架 ────────────────────────────────────────────────
+flask==3.1.3
 flask-restful==0.3.10
-flask-cors==4.0.1
-Flask-HTTPAuth==4.8.0
-requests==2.31.0
-Flask-APScheduler==1.13.1
-xlrd==1.2.0
-#pyDes==2.0.1
-pycryptodome==3.20.0
-beautifulsoup4==4.12.3
+flask-cors==6.0.5
+flask-httpauth==4.8.1
+werkzeug==3.1.9
+jinja2==3.1.6
+markupsafe==3.0.4
+itsdangerous==2.2.0
+click==8.5.1
+blinker==1.9.0
+
+# ── 定时任务 ────────────────────────────────────────────────────
+flask-apscheduler==1.13.1
+apscheduler==3.11.3
+aniso8601==10.0.1
+tzlocal==5.4.5
+pytz==2026.6
+tzdata==2026.6
+six==1.17.0
+
+# ── WSGI 服务器 ────────────────────────────────────────────
+gunicorn==27.0.1
+
+# ── HTTP / 加密 ──────────────────────────────────────────
+requests==2.34.2
+urllib3==2.8.1
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+pycryptodome==4.8.0
+
+# ── 文件导入 ────────────────────────────────────────────────────
+xlrd==2.0.2
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+
+# ── 其它 ────────────────────────────────────────────────────────
+beautifulsoup4==4.15.0
+soupsieve==4.1.5
 ldap3==2.9.1
-loguru==0.7.2
-gunicorn==21.2.0
+pyasn1==0.6.5
+loguru==0.8.0
+python-dateutil==4.0.0
+
+# ── AWS ──────────────────────────────────────────────────────
+boto3==1.45.2
+botocore==1.45.2
+s3transfer==0.19.4
+jmespath==0.10.0
+
+# ── Azure ──────────────────────────────────────────────────
+azure-identity==1.27.1
+azure-mgmt-compute==39.1.0
+azure-mgmt-redis==14.5.0
+azure-mgmt-resource==26.0.0
+azure-core==1.41.0
+isodate==0.7.2
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.12
+typing-extensions==4.16.0
+
+# ── 华为云 ──────────────────────────────────────────────────────
 huaweicloudsdkcore==3.1.227
 huaweicloudsdkecs==3.1.227
 huaweicloudsdkeps==3.1.227
@@ -25,30 +82,56 @@ huaweicloudsdkces==3.1.227
 huaweicloudsdkdcs==3.1.227
 huaweicloudsdkkafka==3.1.227
 huaweicloudsdkcss==3.1.227
-pymongo==4.18.2
-alibabacloud_resourcemanager20200331==2.1.1
-alibabacloud_ecs20140526==2.1.3
-alibabacloud_rds20140815==2.1.2
-alibabacloud_r_kvstore20150101==2.20.7
+
+# ── 阿里云 ──────────────────────────────────────────────────────
+alibabacloud-resourcemanager20200331==2.6.3
+alibabacloud-ecs20140526==7.12.1
+alibabacloud-rds20140815==16.4.3
+alibabacloud-r-kvstore20150101==7.1.0
+alibabacloud-swas-open20200601==4.1.0
+alibabacloud-elasticsearch20170613==5.4.3
+alibabacloud-alikafka20190916==3.0.0
+alibabacloud-bssopenapi20171214==5.2.2
 alibabacloud-gateway-pop==0.1.8
-darabonba-core==1.0.11
-alibabacloud-tea-openapi==0.4.9
-aliyun-python-sdk-core==2.16.1
-alibabacloud-tea-util==0.3.15
+alibabacloud-gateway-spi==0.0.4
+alibabacloud-credentials==1.0.13
+alibabacloud-credentials-api==1.0.1
 alibabacloud-tea==0.4.3
-alibabacloud_swas_open20200601==4.1.0
-alibabacloud_elasticsearch20170613==5.4.3
-alibabacloud_alikafka20190916==3.0.0
-alibabacloud_bssopenapi20171214==2.0.6
-aliyun-python-sdk-cms==7.0.32
-tencentcloud-sdk-python-common==3.0.779
-tencentcloud-sdk-python-cvm==3.0.779
-tencentcloud-sdk-python-cdb==3.0.779
-tencentcloud-sdk-python-dcdb==3.0.779
-tencentcloud-sdk-python-billing==3.0.779
-tencentcloud-sdk-python-monitor==3.0.779
-tencentcloud-sdk-python-redis==3.0.779
-tencentcloud-sdk-python-ckafka==3.0.779
-tencentcloud-sdk-python-es==3.0.779
-tencentcloud-sdk-python-lighthouse==3.0.780
-boto3==1.35.99
+alibabacloud-tea-openapi==0.4.9
+alibabacloud-tea-util==0.3.15
+darabonba-core==1.0.11
+aliyun-python-sdk-core==2.16.0
+aliyun-python-sdk-cms==7.0.33
+
+# ── 腾讯云 ──────────────────────────────────────────────────────
+tencentcloud-sdk-python-common==3.1.228
+tencentcloud-sdk-python-cvm==3.1.224
+tencentcloud-sdk-python-cdb==3.1.228
+tencentcloud-sdk-python-dcdb==3.1.206
+tencentcloud-sdk-python-billing==3.1.216
+tencentcloud-sdk-python-monitor==3.1.224
+tencentcloud-sdk-python-redis==3.1.206
+tencentcloud-sdk-python-ckafka==3.1.223
+tencentcloud-sdk-python-es==3.1.228
+tencentcloud-sdk-python-lighthouse==3.1.222
+
+# ── 其它传递依赖 ────────────────────────────────────────────
+aiofiles==24.1.0
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.5
+aiosignal==1.4.0
+attrs==26.1.0
+azure-common==1.1.28
+azure-mgmt-core==1.6.0
+dnspython==2.9.2
+frozenlist==1.8.0
+msal==1.40.0
+msal-extensions==1.3.1
+multidict==7.3.0
+propcache==0.5.4
+pyjwt==2.15.1
+pymongo==4.18.2
+pyyaml==6.0.5
+simplejson==4.3.0
+websocket-client==1.9.2
+yarl==1.25.1

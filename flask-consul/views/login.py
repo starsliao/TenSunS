@@ -1,6 +1,5 @@
 from flask import Blueprint
 from flask_restful import reqparse, Resource, Api
-from itsdangerous import TimedJSONWebSignatureSerializer
 from werkzeug.datastructures import FileStorage
 import sys,base64,traceback
 sys.path.append("..")
@@ -8,8 +7,6 @@ from config import admin_passwd
 from units import token_auth, consul_kv
 from units.ldap.LdapUser import Ldap
 from units.config_log import *
-secret_key = consul_kv.get_value('ConsulManager/assets/secret/skey')['sk']
-s = TimedJSONWebSignatureSerializer(secret_key,expires_in=28800)
 
 blueprint = Blueprint('login',__name__)
 api = Api(blueprint)
@@ -116,7 +113,7 @@ class User(Resource):
             ldap_obj = Ldap()
             ldap_result = ldap_obj.authpass(username,password)
             if ldap_result == 1:
-                token = str(s.dumps(admin_passwd), encoding="utf-8")
+                token = token_auth.generate_token(username)
                 return {"code": 20000, "data": {"token": "Bearer " + token,"username":username}}
             elif ldap_result == 0:
                 return {"code": 40000, "data": "LDAP未开启。"}
@@ -128,7 +125,7 @@ class User(Resource):
             if user_opt == 'login':
                 logger.info("非ldap")
                 if password == admin_passwd:
-                    token = str(s.dumps(admin_passwd),encoding="utf-8")
+                    token = token_auth.generate_token(username)
                     return {"code": 20000,"data": {"token": "Bearer " + token,"username":username}}
                 else:
                     return {"code": 40000, "data": "密码错误！"}

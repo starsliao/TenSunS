@@ -102,7 +102,7 @@ def del_instance(sid):
 
 def add_instance(instance_dict):
     sid = instance_dict['ID'].strip()
-    sid = re.sub('[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)
+    sid = re.sub(r'[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)
     if '//' in sid or sid.startswith('/') or sid.endswith('/'):
         return {"code": 50000, "data": f"服务ID【{sid}】首尾不能包含'/'，并且不能包含两个连续的'/'"}
     isMeta = instance_dict['metaInfo']['isMeta']

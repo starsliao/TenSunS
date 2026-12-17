@@ -35,7 +35,7 @@ def redis_config(region_list,cm_exporter,services_list,exporter):
         regex: .*OFF.*
         action: drop
       - source_labels: [__meta_consul_service_address,__meta_consul_service_port]
-        regex: ([^:]+)(?::\d+)?;(\d+)
+        regex: ([^:]+)(?::\\d+)?;(\\d+)
         target_label: __param_target
         replacement: $1:$2
       - source_labels: [__param_target]
@@ -194,7 +194,7 @@ def rds_config(region_list,cm_exporter,services_list,exporter):
         regex: .*OFF.*
         action: drop
       - source_labels: [__meta_consul_service_address,__meta_consul_service_port]
-        regex: ([^:]+)(?::\d+)?;(\d+)
+        regex: ([^:]+)(?::\\d+)?;(\\d+)
         target_label: __param_target
         replacement: $1:$2
       - source_labels: [__param_target]

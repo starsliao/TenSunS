@@ -49,7 +49,7 @@ def get_service():
 
 def add_service(module,company,project,env,name,instance):
     sid = f"{module}/{company}/{project}/{env}@{name}".strip()
-    sid = re.sub('[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)
+    sid = re.sub(r'[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)
     if '//' in sid or sid.startswith('/') or sid.endswith('/'):
         return {"code": 50000, "data": f"服务ID【{sid}】首尾不能包含'/'，并且不能包含两个连续的'/'"}
     data = {
@@ -67,7 +67,7 @@ def add_service(module,company,project,env,name,instance):
 
 def del_service(module,company,project,env,name):
     sid = f"{module}/{company}/{project}/{env}@{name}".strip()
-    sid = re.sub('[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)
+    sid = re.sub(r'[[ \]`~!\\\#$^&*=|"{}\':;?\t\n]','_',sid)
     reg = requests.put(f'{consul_url}/agent/service/deregister/{sid}', headers=headers)
     if reg.status_code == 200:
         logger.debug(f"【{sid}】删除成功！")

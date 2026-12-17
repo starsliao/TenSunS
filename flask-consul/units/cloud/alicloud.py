@@ -24,6 +24,7 @@ import sys,datetime,hashlib,math,re,traceback
 from units import consul_kv,consul_svc
 from units.cloud import sync_ecs,sync_rds,sync_redis,sync_kafka,sync_es,sync_lightserver,notify
 from units.config_log import *
+from units.concurrency import map_concurrent
 
 def exp(account,collect_days,notify_days,notify_amount):
     logger.debug(f"=====【阿里云：余额与到期日统计开始：{account}】")
@@ -468,17 +469,27 @@ def es(account,region):
             response = client.list_instance_with_options(list_instance_request, {}, runtime)
             result = response.body.result or []
             total = response.body.headers.x_total_count if response.body.headers else 0
+
+            # 实例详情（规格、版本、到期时间等）需要按实例逐个查询（DescribeInstance）。
+            # 实例多时串行调用很慢，这里改为「按页」有限并发：先取回这一页所有实例的详情，
+            # 再逐个整理数据。分页之间仍然串行，整体流程与原来一致。
+            # 单个实例查询失败时保持与原来一致：记一条错误日志，该实例只用列表接口的数据。
+            def _describe(instance_id):
+                return client.describe_instance_with_options(instance_id, {}, runtime).body.result
+
+            def _describe_failed(instance_id, error):
+                logger.error(f'ES DescribeInstance ERROR {instance_id}: {error}\n{traceback.format_exc()}')
+                return None
+
+            page_ids = list(dict.fromkeys(getattr(i,'instance_id',None) for i in result if getattr(i,'instance_id',None)))
+            detail_dict = dict(zip(page_ids, map_concurrent(_describe, page_ids, on_error=_describe_failed)))
+
             for i in result:
                 iid = getattr(i,'instance_id',None)
                 if not iid:
                     continue
                 logger.info(f'【ali_ES】===> {iid}')
-                detail = None
-                try:
-                    detail_response = client.describe_instance_with_options(iid, {}, runtime)
-                    detail = detail_response.body.result
-                except Exception as e:
-                    logger.error(f'ES DescribeInstance ERROR {iid}: {e}\n{traceback.format_exc()}')
+                detail = detail_dict.get(iid)
                 description = getattr(i,'description',None)
                 es_version = getattr(i,'es_version',None)
                 status_raw = getattr(i,'status',None)

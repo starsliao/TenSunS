@@ -1,15 +1,89 @@
 import os
 
-consul_token = os.environ.get('consul_token','0a79caed-8a45-49b9-97a6-86e50e12b234')
-consul_url = os.environ.get('consul_url','http://10.5.148.67:8500/v1')
-admin_passwd = os.environ.get('admin_passwd','123456')
-log_level = os.environ.get('log_level','INFO')
-# Prometheus HTTP SD: optional static bearer token and snapshot TTL (seconds).
-sd_token = os.environ.get('sd_token','')
+
+def _env(name, default=''):
+    """读取环境变量；未设置或为空串时返回 default。"""
+    value = os.environ.get(name)
+    return value if value else default
+
+
+# ── 必填配置（以下三项没有默认值，未配置时程序启动会失败并给出提示）──────────────
+# 出于安全考虑，这里不再内置任何默认的 token / 地址 / 密码，请通过环境变量设置：
+#   consul_token   Consul 的 ACL token（需要读写 KV 与注册服务的权限）
+#   consul_url     Consul 的 HTTP API 地址，必须以 /v1 结尾，例如 http://consul:8500/v1
+#   admin_passwd   登录本平台 admin 用户的密码，不能为空
+consul_token = _env('consul_token')
+consul_url = _env('consul_url')
+admin_passwd = _env('admin_passwd')
+
+# ── 可选配置 ──────────────────────────────────────────────────────────────────
+# 日志级别：DEBUG / INFO / WARNING / ERROR
+log_level = _env('log_level', 'INFO').upper()
+
+# Prometheus HTTP SD：可选的静态 Bearer token（为空则不鉴权），以及快照刷新间隔（秒，最小 5）
+sd_token = _env('sd_token')
 try:
-    sd_refresh_interval = max(int(os.environ.get('sd_refresh_interval','30') or 30), 5)
+    sd_refresh_interval = max(int(_env('sd_refresh_interval', '30') or 30), 5)
 except ValueError:
     sd_refresh_interval = 30
+
+# CORS 跨域：逗号分隔的来源白名单，例如 https://ops.example.com。为空则不启用跨域。
+cors_origins = [origin.strip() for origin in _env('cors_origins').split(',') if origin.strip()]
+
+# 写接口审计日志：记录 POST/PUT/DELETE/PATCH 请求（方法、路径、来源 IP），不记录请求体与 token
+audit_log = _env('audit_log', 'true').lower() in ('1', 'true', 'yes', 'on')
+
+# 定时任务锁文件：确保多 worker 时只有一个进程运行 APScheduler
+scheduler_lock_file = _env('scheduler_lock_file', '/tmp/tensuns_scheduler.lock')
+
+
+def _positive_seconds(name, default, minimum=0):
+    """读取以秒为单位的非负配置；非法值回退到默认值。"""
+    try:
+        value = float(_env(name, str(default)) or default)
+    except ValueError:
+        return default
+    return value if value >= minimum else default
+
+
+# Consul KV 读取缓存的过期时间（秒）。
+# 任务列表、资源列表等页面每次请求都会读取 Consul 里的同一批键，短时间缓存可以减少重复请求；
+# 写入后会立即失效，所以新值最迟在下一次请求时可见。设为 0 关闭缓存。
+consul_kv_cache_ttl = _positive_seconds('consul_kv_cache_ttl', 5)
+
+# Prometheus 指标接口（/api/cloud_mysql_metrics、/api/cloud_redis_metrics）的结果缓存时间（秒）。
+# 这些接口每次被访问都会实时调用云厂商的监控 API，多个 Prometheus 或多副本重复抓取时会
+# 反复请求云 API（容易触发限流）。指标自带时间戳，Prometheus 会拒绝过旧的样本，所以不宜设得太长。
+# 设为 0 关闭缓存。
+metrics_cache_ttl = _positive_seconds('metrics_cache_ttl', 30)
+
+
+def check_required_config():
+    """校验必填配置，返回错误信息列表；为空表示配置正确。"""
+    errors = []
+    if not consul_token:
+        errors.append('未配置 consul_token（Consul 的 ACL token）')
+    if not consul_url:
+        errors.append('未配置 consul_url（Consul 的 HTTP API 地址）')
+    elif not consul_url.lower().startswith(('http://', 'https://')):
+        errors.append('consul_url 必须以 http:// 或 https:// 开头')
+    elif not consul_url.rstrip('/').endswith('/v1'):
+        errors.append('consul_url 必须以 /v1 结尾，例如 http://consul:8500/v1')
+    if not admin_passwd:
+        errors.append('未配置 admin_passwd（admin 用户的登录密码）')
+    return errors
+
+
+# 本模块是所有模块的第一站（units/consul_kv 等 import 时就会连接 Consul），
+# 所以在这里立即校验：配置缺失时给出清晰提示，而不是在后面报难懂的连接错误。
+_config_errors = check_required_config()
+if _config_errors:
+    raise RuntimeError(
+        'TenSunS 启动失败，必填配置缺失或格式错误：\n  - '
+        + '\n  - '.join(_config_errors)
+        + '\n请通过环境变量设置后再启动（docker-compose 的 environment 或 k8s 的 env）。'
+    )
+
 
 vendors = {'alicloud': '阿里云','tencent_cloud': '腾讯云','huaweicloud': '华为云', 'awscloud': 'AWS云'}
 # https://aws.amazon.com/cn/about-aws/global-infrastructure/regional-product-services
