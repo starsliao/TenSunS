@@ -1,4 +1,5 @@
-// global transition css
+// 全局过渡动画
+// 注意：Vue 3 的过渡类名为 v-enter-from / v-leave-to（Vue 2 是 v-enter / v-leave-to）
 
 /* fade */
 .fade-enter-active,
@@ -6,7 +7,7 @@
   transition: opacity 0.28s;
 }
 
-.fade-enter,
+.fade-enter-from,
 .fade-leave-active {
   opacity: 0;
 }
@@ -17,7 +18,7 @@
   transition: all .5s;
 }
 
-.fade-transform-enter {
+.fade-transform-enter-from {
   opacity: 0;
   transform: translateX(-30px);
 }
@@ -33,7 +34,7 @@
   transition: all .5s;
 }
 
-.breadcrumb-enter,
+.breadcrumb-enter-from,
 .breadcrumb-leave-active {
   opacity: 0;
   transform: translateX(20px);
@@ -45,4 +46,14 @@
 
 .breadcrumb-leave-active {
   position: absolute;
+}
+
+/* sidebar logo */
+.sidebarLogoFade-enter-active {
+  transition: opacity 1.5s;
+}
+
+.sidebarLogoFade-enter-from,
+.sidebarLogoFade-leave-to {
+  opacity: 0;
 }

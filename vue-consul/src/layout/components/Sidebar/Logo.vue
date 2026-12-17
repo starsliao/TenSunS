@@ -1,11 +1,7 @@
 <template>
   <div class="sidebar-logo-container" :class="{'collapse':collapse}">
     <transition name="sidebarLogoFade">
-      <router-link v-if="collapse" key="collapse" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo">
-        <h1 v-else class="sidebar-title">{{ title }} </h1>
-      </router-link>
-      <router-link v-else key="expand" class="sidebar-logo-link" to="/">
+      <router-link key="expand" class="sidebar-logo-link" to="/">
         <img v-if="logo" :src="logo" class="sidebar-logo">
         <h1 class="sidebar-title">{{ title }} </h1>
       </router-link>
@@ -14,6 +10,9 @@
 </template>
 
 <script>
+import defaultSettings from '@/settings'
+import logoImg from '@/assets/login_images/tensuns.png'
+
 export default {
   name: 'SidebarLogo',
   props: {
@@ -24,8 +23,8 @@ export default {
   },
   data() {
     return {
-      title: 'Vue Admin Template',
-      logo: 'https://wpimg.wallstcn.com/69a1c46c-eb1c-4b46-8bd4-e9e686ef5251.png'
+      title: defaultSettings.title || 'TenSunS',
+      logo: logoImg
     }
   }
 }
@@ -36,7 +35,7 @@ export default {
   transition: opacity 1.5s;
 }
 
-.sidebarLogoFade-enter,
+.sidebarLogoFade-enter-from,
 .sidebarLogoFade-leave-to {
   opacity: 0;
 }
@@ -76,6 +75,9 @@ export default {
   &.collapse {
     .sidebar-logo {
       margin-right: 0px;
+    }
+    .sidebar-title {
+      display: none;
     }
   }
 }

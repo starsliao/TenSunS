@@ -1,56 +1,44 @@
-import Vue from 'vue'
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
 
 import 'normalize.css/normalize.css' // A modern alternative to CSS resets
 
-import ElementUI from 'element-ui'
-import 'element-ui/lib/theme-chalk/index.css'
-import locale from 'element-ui/lib/locale/lang/zh-CN' // lang i18n
+import ElementPlus from 'element-plus'
+import 'element-plus/dist/index.css'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 
-import '@/styles/index.scss' // global css
+import '@/styles/index.scss' // 全局样式
 
 import App from './App'
-import store from './store'
 import router from './router'
+import { $store } from './store'
 
-import '@/icons' // icon
-import '@/permission' // permission control
-import * as filters from './filters' // global filters
+import installIcons from '@/icons' // svg + Element Plus 图标
+import './permission' // 路由权限控制
+import clipboard from '@/directive/clipboard'
+import highlight from '@/directive/highlight'
+import waves from '@/directive/waves'
 
-import VueHighlightJS from 'vue-highlightjs'
-import 'highlight.js/styles/xt256.css'
-Vue.use(VueHighlightJS)
-import VueClipboard from 'vue-clipboard2'
-Vue.use(VueClipboard)
+const app = createApp(App)
 
-/**
- * If you don't want to use mock-server
- * you want to use MockJs for mock api
- * you can execute: mockXHR()
- *
- * Currently MockJs will be used in the production environment,
- * please remove it before going online ! ! !
- */
-if (process.env.NODE_ENV === 'production') {
-  const { mockXHR } = require('../mock')
-  mockXHR()
+app.use(createPinia())
+app.use(router)
+app.use(ElementPlus, { locale: zhCn })
+app.use(installIcons)
+app.use(clipboard)
+app.use(highlight)
+app.use(waves)
+
+// 兼容 Vuex 风格的 this.$store（迁移到 pinia 后保留，逐步改为直接使用 useXxxStore）
+Object.defineProperty(app.config.globalProperties, '$store', {
+  get: () => $store()
+})
+
+app.config.globalProperties.VER = 'v1.3.0'
+
+app.config.errorHandler = (err, instance, info) => {
+  // 统一收集未捕获的组件错误，避免单个页面出错导致整个应用白屏
+  console.error(`【TenSunS】组件错误 (${info}):`, err)
 }
 
-// set ElementUI lang to EN
-Vue.use(ElementUI, { locale })
-// 如果想要中文版 element-ui，按如下方式声明
-// Vue.use(ElementUI)
-
-// register global utility filters
-Object.keys(filters).forEach(key => {
-  Vue.filter(key, filters[key])
-})
-
-Vue.config.productionTip = false
-Vue.prototype.VER = 'v1.2.1'
-
-new Vue({
-  el: '#app',
-  router,
-  store,
-  render: h => h(App)
-})
+app.mount('#app')

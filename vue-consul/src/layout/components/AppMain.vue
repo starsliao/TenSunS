@@ -1,8 +1,10 @@
 <template>
   <section class="app-main">
-    <transition name="fade-transform" mode="out-in">
-      <router-view :key="key" />
-    </transition>
+    <router-view v-slot="{ Component }">
+      <transition name="fade-transform" mode="out-in">
+        <component :is="Component" :key="key" />
+      </transition>
+    </router-view>
   </section>
 </template>
 
@@ -19,7 +21,7 @@ export default {
 
 <style scoped>
 .app-main {
-  /*50 = navbar  */
+  /* 50 = navbar */
   min-height: calc(100vh - 50px);
   width: 100%;
   position: relative;
@@ -31,7 +33,7 @@ export default {
 </style>
 
 <style lang="scss">
-// fix css style bug in open el-dialog
+// 修复打开 el-dialog 时 body 出现滚动条的样式问题
 .el-popup-parent--hidden {
   .fixed-header {
     padding-right: 15px;

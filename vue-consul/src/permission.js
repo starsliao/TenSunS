@@ -1,64 +1,56 @@
 import router from './router'
-import store from './store'
-import { Message } from 'element-ui'
-import NProgress from 'nprogress' // progress bar
-import 'nprogress/nprogress.css' // progress bar style
-import { getToken } from '@/utils/auth' // get token from cookie
+import { $store } from './store'
+import { ElMessage } from 'element-plus'
+import NProgress from 'nprogress' // 进度条
+import 'nprogress/nprogress.css' // 进度条样式
+import { getToken } from '@/utils/auth' // 从 cookie 取 token
 import getPageTitle from '@/utils/get-page-title'
 
-NProgress.configure({ showSpinner: false }) // NProgress Configuration
+NProgress.configure({ showSpinner: false }) // NProgress 配置
 
-const whiteList = ['/login'] // no redirect whitelist
+const whiteList = ['/login'] // 免登录白名单
 
-router.beforeEach(async(to, from, next) => {
-  // start progress bar
+// 路由守卫：Vue Router 新版通过返回值进行跳转/取消，不再使用 next()
+router.beforeEach(async(to) => {
+  // 启动进度条
   NProgress.start()
 
-  // set page title
+  // 设置页面标题
   document.title = getPageTitle(to.meta.title)
 
-  // determine whether the user has logged in
+  // 判断用户是否已登录
   const hasToken = getToken()
 
   if (hasToken) {
     if (to.path === '/login') {
-      // if is logged in, redirect to the home page
-      next({ path: '/' })
-      NProgress.done()
-    } else {
-      const hasGetUserInfo = store.getters.name
-      if (hasGetUserInfo) {
-        next()
-      } else {
-        try {
-          // get user info
-          await store.dispatch('user/getInfo')
-
-          next()
-        } catch (error) {
-          // remove token and go to login page to re-login
-          await store.dispatch('user/resetToken')
-          Message.error(error || 'Has Error')
-          next(`/login?redirect=${to.path}`)
-          NProgress.done()
-        }
-      }
+      // 已登录则跳转到首页
+      return { path: '/' }
     }
-  } else {
-    /* has no token*/
-
-    if (whiteList.indexOf(to.path) !== -1) {
-      // in the free login whitelist, go directly
-      next()
-    } else {
-      // other pages that do not have permission to access are redirected to the login page.
-      next(`/login?redirect=${to.path}`)
-      NProgress.done()
+    if ($store().getters.name) {
+      return true
+    }
+    try {
+      // 获取用户信息
+      await $store().dispatch('user/getInfo')
+      return true
+    } catch (error) {
+      // 移除 token 并回到登录页重新登录
+      await $store().dispatch('user/resetToken')
+      ElMessage.error(error || 'Has Error')
+      return `/login?redirect=${to.path}`
     }
   }
+
+  /* 未登录 */
+  if (whiteList.indexOf(to.path) !== -1) {
+    // 在免登录白名单里，直接进入
+    return true
+  }
+  // 其它没有权限访问的页面重定向到登录页
+  return `/login?redirect=${to.path}`
 })
 
 router.afterEach(() => {
-  // finish progress bar
+  // 结束进度条
   NProgress.done()
 })

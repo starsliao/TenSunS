@@ -1,97 +1,57 @@
+import { defineStore } from 'pinia'
 import { login, logout, getInfo } from '@/api/user-ops'
 import { getToken, setToken, removeToken } from '@/utils/auth'
 import { resetRouter } from '@/router'
 
-const getDefaultState = () => {
-  return {
-    token: getToken(),
-    name: '',
-    avatar: ''
-  }
-}
+const getDefaultState = () => ({
+  token: getToken(),
+  name: '',
+  avatar: ''
+})
 
-const state = getDefaultState()
+export const useUserStore = defineStore('user', {
+  state: getDefaultState,
 
-const mutations = {
-  RESET_STATE: (state) => {
-    Object.assign(state, getDefaultState())
-  },
-  SET_TOKEN: (state, token) => {
-    state.token = token
-  },
-  SET_NAME: (state, name) => {
-    state.name = name
-  },
-  SET_AVATAR: (state, avatar) => {
-    state.avatar = avatar
-  }
-}
+  actions: {
+    // 用户登录
+    login(userInfo) {
+      const { username, password, Ldapchecked } = userInfo
+      return login({ username: username.trim(), password, ldap: Ldapchecked })
+        .then(response => {
+          const { data } = response
+          this.token = data.token
+          setToken(data.token)
+        })
+    },
 
-const actions = {
-  // user login
-  login({ commit }, userInfo) {
-    const { username, password, Ldapchecked } = userInfo
-    return new Promise((resolve, reject) => {
-      login({ username: username.trim(), password: password, ldap: Ldapchecked }).then(response => {
+    // 获取用户信息
+    getInfo() {
+      return getInfo(this.token).then(response => {
         const { data } = response
-        commit('SET_TOKEN', data.token)
-        setToken(data.token)
-        resolve()
-      }).catch(error => {
-        reject(error)
-      })
-    })
-  },
-
-  // get user info
-  getInfo({ commit, state }) {
-    return new Promise((resolve, reject) => {
-      getInfo(state.token).then(response => {
-        const { data } = response
-
         if (!data) {
-          return reject('Verification failed, please Login again.')
+          return Promise.reject('Verification failed, please Login again.')
         }
-
         const { name, avatar } = data
-
-        commit('SET_NAME', name)
-        commit('SET_AVATAR', avatar)
-        resolve(data)
-      }).catch(error => {
-        reject(error)
+        this.name = name
+        this.avatar = avatar
+        return data
       })
-    })
-  },
+    },
 
-  // user logout
-  logout({ commit, state }) {
-    return new Promise((resolve, reject) => {
-      logout(state.token).then(() => {
-        removeToken() // must remove  token  first
+    // 退出登录
+    logout() {
+      return logout().then(() => {
+        removeToken()
         resetRouter()
-        commit('RESET_STATE')
-        resolve()
-      }).catch(error => {
-        reject(error)
+        this.$reset()
       })
-    })
-  },
+    },
 
-  // remove token
-  resetToken({ commit }) {
-    return new Promise(resolve => {
-      removeToken() // must remove  token  first
-      commit('RESET_STATE')
-      resolve()
-    })
+    // 清除 token
+    resetToken() {
+      removeToken()
+      this.$reset()
+      return Promise.resolve()
+    }
   }
-}
-
-export default {
-  namespaced: true,
-  state,
-  mutations,
-  actions
-}
-
+})

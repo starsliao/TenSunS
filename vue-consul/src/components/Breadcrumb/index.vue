@@ -10,9 +10,8 @@
 </template>
 
 <script>
-import pathToRegexp from 'path-to-regexp'
-
 export default {
+  name: 'Breadcrumb',
   data() {
     return {
       levelList: null
@@ -28,7 +27,7 @@ export default {
   },
   methods: {
     getBreadcrumb() {
-      // only show routes with meta.title
+      // 只展示带有 meta.title 的路由
       let matched = this.$route.matched.filter(item => item.meta && item.meta.title)
       const first = matched[0]
 
@@ -43,13 +42,12 @@ export default {
       if (!name) {
         return false
       }
-      return name.trim().toLocaleLowerCase() === 'Dashboard'.toLocaleLowerCase()
+      return name.trim().toLowerCase() === 'dashboard'
     },
     pathCompile(path) {
-      // To solve this problem https://github.com/PanJiaChen/vue-element-admin/issues/561
+      // 项目路由中没有带参数的路径，直接返回；若以后加了动态路由，这里把参数填进去
       const { params } = this.$route
-      var toPath = pathToRegexp.compile(path)
-      return toPath(params)
+      return path.replace(/:([^/]+)/g, (_, key) => params[key] || '')
     },
     handleLink(item) {
       const { redirect, path } = item

@@ -1,7 +1,4 @@
-import Vue from 'vue'
-import Router from 'vue-router'
-
-Vue.use(Router)
+import { createRouter, createWebHashHistory } from 'vue-router'
 
 /* Layout */
 import Layout from '@/layout'
@@ -441,21 +438,39 @@ export const constantRoutes = [
   },
 
   // 404 page must be placed at the end !!!
-  { path: '*', redirect: '/404', hidden: true }
+  { path: '/:pathMatch(.*)*', redirect: '/404', hidden: true }
 ]
 
-const createRouter = () => new Router({
-  // mode: 'history', // require service support
-  scrollBehavior: () => ({ y: 0 }),
-  routes: constantRoutes
-})
+// 项目使用 hash 模式（与原 vue-cli 版本一致），nginx 无需额外的 history 回退配置
+function buildRouter() {
+  return createRouter({
+    history: createWebHashHistory(),
+    scrollBehavior: () => ({ top: 0 }),
+    routes: constantRoutes
+  })
+}
 
-const router = createRouter()
+const router = buildRouter()
 
-// Detail see: https://github.com/vuejs/vue-router/issues/1234#issuecomment-357941465
+/**
+ * 重置路由：移除运行期间动态添加的路由，恢复到初始的 constantRoutes。
+ * 原 Vuex 版本通过替换 router.matcher 实现，Vue Router 新版不再支持，改用 removeRoute。
+ */
 export function resetRouter() {
-  const newRouter = createRouter()
-  router.matcher = newRouter.matcher // reset router
+  const initialNames = new Set(collectRouteNames(constantRoutes))
+  for (const route of router.getRoutes()) {
+    if (route.name && !initialNames.has(route.name)) {
+      router.removeRoute(route.name)
+    }
+  }
+}
+
+function collectRouteNames(routes, names = new Set()) {
+  for (const route of routes) {
+    if (route.name) names.add(route.name)
+    if (route.children) collectRouteNames(route.children, names)
+  }
+  return names
 }
 
 export default router

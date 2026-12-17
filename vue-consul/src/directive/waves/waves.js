@@ -3,7 +3,7 @@ import './waves.css'
 const context = '@@wavesContext'
 
 function handleClick(el, binding) {
-  function handle(e) {
+  return function(e) {
     const customOpts = Object.assign({}, binding.value)
     const opts = Object.assign({
       ele: el, // 波纹作用元素
@@ -44,29 +44,23 @@ function handleClick(el, binding) {
       return false
     }
   }
-
-  if (!el[context]) {
-    el[context] = {
-      removeHandle: handle
-    }
-  } else {
-    el[context].removeHandle = handle
-  }
-
-  return handle
 }
 
 export default {
-  bind(el, binding) {
-    el.addEventListener('click', handleClick(el, binding), false)
+  // Vue 3 的指令钩子：bind -> mounted，update -> updated，unbind -> unmounted
+  mounted(el, binding) {
+    el[context] = { removeHandle: handleClick(el, binding) }
+    el.addEventListener('click', el[context].removeHandle, false)
   },
-  update(el, binding) {
+  updated(el, binding) {
+    if (!el[context]) return
     el.removeEventListener('click', el[context].removeHandle, false)
-    el.addEventListener('click', handleClick(el, binding), false)
+    el[context].removeHandle = handleClick(el, binding)
+    el.addEventListener('click', el[context].removeHandle, false)
   },
-  unbind(el) {
+  unmounted(el) {
+    if (!el[context]) return
     el.removeEventListener('click', el[context].removeHandle, false)
-    el[context] = null
     delete el[context]
   }
 }

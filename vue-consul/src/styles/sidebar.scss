@@ -1,3 +1,13 @@
+@use './variables.scss' as *;
+
+// 侧边栏菜单配色（Element Plus 的 el-menu 通过这些 CSS 变量取色）
+.sidebar-menu {
+  --el-menu-bg-color: #{$menuBg};
+  --el-menu-text-color: #{$menuText};
+  --el-menu-active-color: #{$menuActiveText};
+  --el-menu-hover-bg-color: #{$menuHover};
+}
+
 #app {
 
   .main-container {
@@ -20,7 +30,7 @@
     z-index: 1001;
     overflow: hidden;
 
-    // reset element-ui css
+    // 覆盖 Element Plus 的样式（类名与 Element UI 不同：el-submenu -> el-sub-menu）
     .horizontal-collapse-transition {
       transition: 0s width ease-in-out, 0s padding-left ease-in-out, 0s padding-right ease-in-out;
     }
@@ -68,20 +78,20 @@
       width: 100% !important;
     }
 
-    // menu hover
+    // 菜单悬停
     .submenu-title-noDropdown,
-    .el-submenu__title {
+    .el-sub-menu__title {
       &:hover {
         background-color: $menuHover !important;
       }
     }
 
-    .is-active>.el-submenu__title {
+    .is-active>.el-sub-menu__title {
       color: $subMenuActiveText !important;
     }
 
-    & .nest-menu .el-submenu>.el-submenu__title,
-    & .el-submenu .el-menu-item {
+    & .nest-menu .el-sub-menu>.el-sub-menu__title,
+    & .el-sub-menu .el-menu-item {
       min-width: $sideBarWidth !important;
       background-color: $subMenuBg !important;
 
@@ -117,10 +127,10 @@
       }
     }
 
-    .el-submenu {
+    .el-sub-menu {
       overflow: hidden;
 
-      &>.el-submenu__title {
+      &>.el-sub-menu__title {
         padding: 0 !important;
 
         .svg-icon {
@@ -131,15 +141,15 @@
           margin-left: 19px;
         }
 
-        .el-submenu__icon-arrow {
+        .sub-el-icon-arrow {
           display: none;
         }
       }
     }
 
     .el-menu--collapse {
-      .el-submenu {
-        &>.el-submenu__title {
+      .el-sub-menu {
+        &>.el-sub-menu__title {
           &>span {
             height: 0;
             width: 0;
@@ -152,11 +162,11 @@
     }
   }
 
-  .el-menu--collapse .el-menu .el-submenu {
+  .el-menu--collapse .el-menu .el-sub-menu {
     min-width: $sideBarWidth !important;
   }
 
-  // mobile responsive
+  // 移动端
   .mobile {
     .main-container {
       margin-left: 0px;
@@ -185,7 +195,7 @@
   }
 }
 
-// when menu collapsed
+// 菜单折叠后弹出的子菜单
 .el-menu--vertical {
   &>.el-menu {
     .svg-icon {
@@ -197,15 +207,14 @@
     }
   }
 
-  .nest-menu .el-submenu>.el-submenu__title,
+  .nest-menu .el-sub-menu>.el-sub-menu__title,
   .el-menu-item {
     &:hover {
-      // you can use $subMenuHover
       background-color: $menuHover !important;
     }
   }
 
-  // the scroll bar appears when the subMenu is too long
+  // 子菜单过长时出现滚动条
   >.el-menu--popup {
     max-height: 100vh;
     overflow-y: auto;

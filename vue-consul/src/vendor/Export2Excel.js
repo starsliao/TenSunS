@@ -1,6 +1,6 @@
 /* eslint-disable */
 import { saveAs } from 'file-saver'
-import XLSX from 'xlsx'
+import * as XLSX from 'xlsx' // xlsx 是 CommonJS 包，需要用命名空间导入
 
 function generateArray(table) {
   var out = [];

@@ -1,16 +1,15 @@
-module.exports = {
-
+export default {
   title: 'TenSunS',
 
   /**
    * @type {boolean} true | false
-   * @description Whether fix the header
+   * @description 是否固定头部
    */
   fixedHeader: false,
 
   /**
    * @type {boolean} true | false
-   * @description Whether show the logo in sidebar
+   * @description 是否在侧边栏显示 Logo
    */
-  sidebarLogo: false
+  sidebarLogo: true
 }

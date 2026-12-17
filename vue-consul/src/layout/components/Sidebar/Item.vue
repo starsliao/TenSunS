@@ -1,7 +1,17 @@
+<template>
+  <el-icon v-if="isElement" class="sub-el-icon">
+    <component :is="iconComponent" />
+  </el-icon>
+  <svg-icon v-else-if="icon" :icon-class="icon" class="sub-el-icon" />
+  <span v-if="title">{{ title }}</span>
+</template>
+
 <script>
+import { resolveElementIcon } from '@/icons/element-icon-map'
+
+// 菜单项：图标可以是 svg 雪碧图名（如 dashboard），也可以是 Element UI 的图标类名（el-icon-xxx）
 export default {
   name: 'MenuItem',
-  functional: true,
   props: {
     icon: {
       type: String,
@@ -12,22 +22,13 @@ export default {
       default: ''
     }
   },
-  render(h, context) {
-    const { icon, title } = context.props
-    const vnodes = []
-
-    if (icon) {
-      if (icon.includes('el-icon')) {
-        vnodes.push(<i class={[icon, 'sub-el-icon']} />)
-      } else {
-        vnodes.push(<svg-icon icon-class={icon}/>)
-      }
+  computed: {
+    isElement() {
+      return /^el-icon-/.test(this.icon || '')
+    },
+    iconComponent() {
+      return this.isElement ? resolveElementIcon(this.icon) : null
     }
-
-    if (title) {
-      vnodes.push(<span slot='title'>{(title)}</span>)
-    }
-    return vnodes
   }
 }
 </script>
@@ -37,5 +38,6 @@ export default {
   color: currentColor;
   width: 1em;
   height: 1em;
+  vertical-align: -0.15em;
 }
 </style>

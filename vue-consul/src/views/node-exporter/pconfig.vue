@@ -7,15 +7,15 @@
       <el-option v-for="item in ostype_list" :key="item" :label="item" :value="item" />
     </el-select>&nbsp;&nbsp;
     <el-radio-group v-model="sd_type" class="filter-item" style="margin-left: 10px;">
-      <el-radio-button label="consul">Consul SD</el-radio-button>
-      <el-radio-button label="http">HTTP SD</el-radio-button>
+      <el-radio-button value="consul">Consul SD</el-radio-button>
+      <el-radio-button value="http">HTTP SD</el-radio-button>
     </el-radio-group>
     <el-input v-if="sd_type === 'http'" v-model="sd_host" placeholder="TenSunS IP端口" clearable style="width: 190px;"
       class="filter-item" />&nbsp;&nbsp;
-    <el-button class="filter-item" type="primary" icon="el-icon-magic-stick" @click="fetchEcsConfig">
+    <el-button class="filter-item" type="primary" :icon="MagicStick" @click="fetchEcsConfig">
       生成配置
     </el-button>
-    <el-button v-clipboard:copy="configs" v-clipboard:success="onCopy" v-clipboard:error="onError" class="filter-item" type="warning" icon="el-icon-document-copy">
+    <el-button v-clipboard:copy="configs" v-clipboard:success="onCopy" v-clipboard:error="onError" class="filter-item" type="warning" :icon="DocumentCopy">
       复制配置
     </el-button>
     <pre v-highlightjs="configs" style="line-height:120%"><code class="yaml yamlcode" /></pre>
@@ -23,16 +23,20 @@
 </template>
 
 <script>
+import { MagicStick, DocumentCopy } from '@element-plus/icons-vue'
 import { getServicesList, getConfig } from '@/api/node-exporter'
 export default {
   data() {
     return {
+      MagicStick,
+      DocumentCopy,
       listLoading: false,
       services: [],
       ostype: [],
       services_list: [],
       ostype_list: ['linux', 'windows'],
       services_dict: {},
+      // 服务发现方式：consul = Prometheus 通过 Consul 自动发现；http = 通过 TenSunS 的 HTTP SD 接口发现
       sd_type: 'consul',
       sd_host: '',
       configs: '该功能用于生成Prometheus的JOB配置：\n\n1. Consul SD：Prometheus通过Consul自动发现主机。\n2. HTTP SD：Prometheus通过TenSunS的HTTP SD接口自动发现主机，无需直连Consul。\n\n选择服务与系统类型后，点击生成配置。'
