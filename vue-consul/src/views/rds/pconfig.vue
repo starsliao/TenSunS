@@ -13,16 +13,16 @@
     <el-input v-model="cm_exporter" placeholder="TenSunS Web IP端口" clearable style="width: 190px;"
       class="filter-item" />&nbsp;&nbsp;
     <el-radio-group v-model="sd_type" class="filter-item" style="margin-left: 10px;">
-      <el-radio-button label="consul">Consul SD</el-radio-button>
-      <el-radio-button label="http">HTTP SD</el-radio-button>
+      <el-radio-button value="consul">Consul SD</el-radio-button>
+      <el-radio-button value="http">HTTP SD</el-radio-button>
     </el-radio-group>
     <el-input v-if="sd_type === 'http'" v-model="sd_host" placeholder="TenSunS IP端口" clearable style="width: 190px;"
       class="filter-item" />&nbsp;&nbsp;
-    <el-button class="filter-item" type="primary" icon="el-icon-magic-stick" @click="fetchRdsConfig">
+    <el-button class="filter-item" type="primary" :icon="MagicStick" @click="fetchRdsConfig">
       生成配置
     </el-button>
     <el-button v-clipboard:copy="configs" v-clipboard:success="onCopy" v-clipboard:error="onError" class="filter-item"
-      type="warning" icon="el-icon-document-copy">
+      type="warning" :icon="DocumentCopy">
       复制配置
     </el-button>
     <pre v-highlightjs="configs" style="line-height:120%"><code class="yaml yamlcode" /></pre>
@@ -31,9 +31,12 @@
 
 <script>
 import { getRdsServicesList, getRdsConfig, getJobRds } from '@/api/rds'
+import { MagicStick, DocumentCopy } from '@element-plus/icons-vue'
 export default {
   data() {
     return {
+      MagicStick,
+      DocumentCopy,
       listLoading: false,
       services: [],
       jobrds: [],
@@ -43,7 +46,7 @@ export default {
       jobrds_list: [],
       exporter: '',
       cm_exporter: '',
-      sd_type: 'consul',
+      sd_type: 'http',
       sd_host: '',
       configs: '该功能用于生成Prometheus的两个JOB配置，生成后请复制到Prometheus配置中：\n\n1. 选择需要同步的账号，Prometheus即可自动发现该账号下的所有MySQL实例。\n\n2. 由于Mysqld_Exporter无法监控到云数据库的CPU、内存、磁盘的使用情况，所以TenSunS开发了Exporter功能，配置到Prometheus即可直接从云厂商采集到这些指标！\n   选择需要采集指标的RDS账号区域，即可生成Prometheus的JOB配置。\n\n3. 如使用HTTP SD方式，请选择HTTP SD并填写TenSunS地址，Prometheus无需直连Consul。'
     }

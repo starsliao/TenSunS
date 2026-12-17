@@ -16,8 +16,8 @@
     "build:stage": "vite build --mode staging",
     "preview": "vite preview",
     "lint": "eslint --ext .js,.vue src",
-    "test:unit": "vitest run",
-    "test:unit:watch": "vitest"
+    "test:unit": "vitest run --root .",
+    "test:unit:watch": "vitest --root ."
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

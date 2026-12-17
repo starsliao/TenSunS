@@ -6,21 +6,21 @@
       <el-option v-for="item in services_name_list" :key="item" :label="item" :value="item" />
     </el-select>
     <el-tooltip effect="light" content="刷新当前Services" placement="top">
-      <el-button class="filter-item" style="margin-left: 10px;" type="primary" icon="el-icon-refresh" circle @click="fetchData(services_name)" />
+      <el-button class="filter-item" style="margin-left: 10px;" type="primary" :icon="Refresh" circle @click="fetchData(services_name)" />
     </el-tooltip>
-    <el-button class="filter-item" type="primary" icon="el-icon-edit" @click="handleCreate">
+    <el-button class="filter-item" type="primary" :icon="Edit" @click="handleCreate">
       新增
     </el-button>
-    <el-button class="filter-item" type="danger" icon="el-icon-delete" @click="handleDelAll">
+    <el-button class="filter-item" type="danger" :icon="Delete" @click="handleDelAll">
       批量删除
     </el-button>
     <div style="float: right;margin-left: 10px;">
-      <el-input v-model="iname" prefix-icon="el-icon-search" placeholder="支持实例ID、地址、端口、Tags筛选" clearable style="width: 300px" class="filter-item" />
+      <el-input v-model="iname" :prefix-icon="Search" placeholder="支持实例ID、地址、端口、Tags筛选" clearable style="width: 300px" class="filter-item" />
     </div>
     <el-table
       ref="expandstable"
       v-loading="listLoading"
-      :data="instances.filter(data => !iname || (data.ID.toLowerCase().includes(iname.toLowerCase()) || data.tags.toString().toLowerCase().includes(iname.toLowerCase()) || data.port.toString().toLowerCase().includes(iname.toLowerCase()) || data.address.toLowerCase().includes(iname.toLowerCase())))"
+      :data="filteredList"
       border
       fit
       highlight-current-row
@@ -29,66 +29,66 @@
     >
       <el-table-column type="selection" align="center" width="30" />
       <el-table-column label="ID" width="50px" align="center">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ scope.$index+1 }}</span>
         </template>
       </el-table-column>
 
       <el-table-column prop="id" label="实例ID" sortable align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.ID }}</span>
         </template>
       </el-table-column>
 
       <el-table-column prop="address" label="地址" sortable width="150px" align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.address }} </span>
         </template>
       </el-table-column>
 
       <el-table-column prop="port" label="端口" width="80px" sortable align="center">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.port }} </span>
         </template>
       </el-table-column>
 
       <el-table-column prop="tags" label="Tags" sortable align="center" width="200">
-        <template slot-scope="{row}">
-          <el-tag v-for="atag in row.tags" :key="atag" size="mini">{{ atag }}</el-tag>
+        <template #default="{row}">
+          <el-tag v-for="atag in row.tags" :key="atag" size="small">{{ atag }}</el-tag>
         </template>
       </el-table-column>
 
       <el-table-column prop="meta" label="Meta" align="center" width="80px">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span v-if="row.meta === '无'">{{ row.meta }}</span>
           <el-link v-else type="primary" @click="expandsHandle(row)">展开</el-link>
         </template>
       </el-table-column>
 
       <el-table-column prop="status" label="状态" width="80px" sortable align="center">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.status }} </span>
         </template>
       </el-table-column>
 
       <el-table-column prop="output" label="检查明细" sortable align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span style="font-size: 12px">{{ row.output }}</span>
         </template>
       </el-table-column>
 
       <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
-        <template slot-scope="{row}">
-          <el-button type="primary" size="mini" @click="handleUpdate(row)">
+        <template #default="{row}">
+          <el-button type="primary" size="small" @click="handleUpdate(row)">
             编辑
           </el-button>
-          <el-button size="mini" type="danger" @click="handleDelete(row)">
+          <el-button size="small" type="danger" @click="handleDelete(row)">
             删除
           </el-button>
         </template>
       </el-table-column>
       <el-table-column type="expand" width="1">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <el-table style="width: 100%" :data="row.meta" row-class-name="success-row" fit border>
             <el-table-column v-for="{ prop, label } in row.meta_label" :key="prop" :prop="prop" :label="label" align="center" />
           </el-table>
@@ -96,7 +96,7 @@
       </el-table-column>
     </el-table>
 
-    <el-dialog :title="textMap[dialogStatus]" :visible.sync="dialogFormVisible" width="40%">
+    <el-dialog :title="textMap[dialogStatus]" v-model="dialogFormVisible" width="40%">
       <el-form ref="dataForm" :rules="rules" :model="newService" label-position="right" label-width="auto" style="width: 90%; margin-left: 20px;">
         <el-form-item label="所属服务组" prop="name">
           <el-autocomplete v-model="newService.name" :fetch-suggestions="Sugg_name" placeholder="优先选择" clearable class="filter-item" />
@@ -119,8 +119,8 @@
         </el-form-item>
         <el-form-item label="Tags" prop="tags">
           <el-tag v-for="tag in newService.tags" :key="tag" closable :disable-transitions="false" @close="handleClose(tag)">{{ tag }}</el-tag>
-          <el-input v-if="inputVisible" ref="saveTagInput" v-model="inputValue" class="input-new-tag" size="small" @keyup.enter.native="handleInputConfirm" @blur="handleInputConfirm" />
-          <el-button v-else class="button-new-tag" size="small" type="primary" icon="el-icon-circle-plus-outline" @click="showInput">新增</el-button>
+          <el-input v-if="inputVisible" ref="saveTagInput" v-model="inputValue" class="input-new-tag" size="small" @keyup.enter="handleInputConfirm" @blur="handleInputConfirm" />
+          <el-button v-else class="button-new-tag" size="small" type="primary" :icon="CirclePlus" @click="showInput">新增</el-button>
         </el-form-item>
 
         <el-form-item label="配置Meta" prop="isMeta">
@@ -128,22 +128,24 @@
         </el-form-item>
         <el-form-item v-if="newService.metaInfo.isMeta" prop="newmeta">
           <font size="3px" color="#ff0000">键不能是中文,值不能是数字类型,键值都必须用双引号引起！</font>
-          <span slot="label">
+          <template #label>
             <span class="span-box">
               <span>Meta</span>
               <el-tooltip style="diaplay:inline" effect="dark" content='Meta必须是JSON字符串格式，例如：{ "aaa":"bbb", "ccc": "123" }' placement="top">
-                <i class="el-icon-info" />
+                <el-icon>
+                  <InfoFilled />
+                </el-icon>
               </el-tooltip>
             </span>
-          </span>
+          </template>
           <el-input v-model="newService.metaInfo.metaJson" :autosize="{ minRows: 2, maxRows: 4}" type="textarea" placeholder='{ "aaa": "bbb", "ccc": "123" }' clearable class="filter-item" />
         </el-form-item>
 
         <el-form-item v-if="coption !== '' && dialogStatus==='update'" label="健康检查操作" prop="coption">
           <el-radio-group v-model="coption" @change="modcheck">
-            <el-radio label="false">不修改</el-radio>
-            <el-radio label="delete">删除健康检查</el-radio>
-            <el-radio label="modf">修改健康检查</el-radio>
+            <el-radio value="false">不修改</el-radio>
+            <el-radio value="delete">删除健康检查</el-radio>
+            <el-radio value="modf">修改健康检查</el-radio>
           </el-radio-group>
         </el-form-item>
 
@@ -161,19 +163,21 @@
         </el-form>
         <el-form-item v-if="newService.checkInfo.isCheck" label="检查地址" prop="isAddress">
           <el-radio-group v-model="newService.checkInfo.isAddress">
-            <el-radio label="true">与实例IP端口一致</el-radio>
-            <el-radio label="false">自定义</el-radio>
+            <el-radio value="true">与实例IP端口一致</el-radio>
+            <el-radio value="false">自定义</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item v-if="newService.checkInfo.isCheck && newService.checkInfo.isAddress === 'false'" prop="caddress">
-          <span slot="label">
+          <template #label>
             <span class="span-box">
               <span>地址信息</span>
               <el-tooltip style="diaplay:inline" effect="dark" content="检查类型为HTTP时，地址必须以http开头。" placement="top">
-                <i class="el-icon-info" />
+                <el-icon>
+                  <InfoFilled />
+                </el-icon>
               </el-tooltip>
             </span>
-          </span>
+          </template>
           <el-input v-model="newService.checkInfo.caddress" placeholder="请输入" clearable />
         </el-form-item>
 
@@ -187,23 +191,26 @@
         </el-form>
       </el-form>
 
-      <div slot="footer" class="dialog-footer">
-        <el-button v-if="dialogStatus==='create'" type="primary" @click="createAndNew">
-          确认并新增
-        </el-button>
-        <el-button @click="dialogFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="dialogStatus==='create'?createData():updateData()">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button v-if="dialogStatus==='create'" type="primary" @click="createAndNew">
+            确认并新增
+          </el-button>
+          <el-button @click="dialogFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="dialogStatus==='create'?createData():updateData()">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script>
 import { getInstances, getServicesName, delSid, addSid } from '@/api/consul'
+import { Refresh, Search, Edit, Delete, CirclePlus } from '@element-plus/icons-vue'
 export default {
   data() {
     const validateInput = (rule, value, callback) => {
@@ -214,6 +221,11 @@ export default {
       }
     }
     return {
+      Refresh,
+      Search,
+      Edit,
+      Delete,
+      CirclePlus,
       instances: [],
       services_name: '',
       services_name_list: [],
@@ -269,6 +281,17 @@ export default {
       }
     })
   },
+  computed: {
+    filteredList() {
+      const keyword = (this.iname || '').toLowerCase()
+      if (!keyword) return this.instances
+      return this.instances.filter(data =>
+        data.ID.toLowerCase().includes(keyword) ||
+        data.tags.toString().toLowerCase().includes(keyword) ||
+        data.port.toString().toLowerCase().includes(keyword) ||
+        data.address.toLowerCase().includes(keyword))
+    }
+  },
   mounted() {
     if (this.$route.query.service_name) {
       this.services_name = this.$route.query.service_name
@@ -304,7 +327,7 @@ export default {
     showInput() {
       this.inputVisible = true
       this.$nextTick(_ => {
-        this.$refs.saveTagInput.$refs.input.focus()
+        this.$refs.saveTagInput.focus()
       })
     },
 
@@ -454,7 +477,7 @@ export default {
             message: response.data,
             type: 'success'
           })
-          this.$delete(this.instances, this.instances.indexOf(row))
+          this.instances.splice(this.instances.indexOf(row), 1)
         })
       }).catch(() => {
         this.$message({
@@ -476,7 +499,7 @@ export default {
               type: 'success'
             })
           })
-          this.$delete(this.instances, this.instances.indexOf(this.multipleSelection[i]))
+          this.instances.splice(this.instances.indexOf(this.multipleSelection[i]), 1)
         }
       }).catch(() => {
         this.$message({

@@ -21,7 +21,7 @@
           :before-upload="beforeAvatarUpload"
         >
           <img v-if="imageUrl1" :src="imageUrl1" class="avatar">
-          <i v-else class="el-icon-plus avatar-uploader-icon" />
+          <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
         </el-upload>
         <br><el-button type="primary" @click="setrebgimg">恢复默认壁纸</el-button>
       </div></el-col>
@@ -42,7 +42,7 @@
           :before-upload="beforeAvatarUpload"
         >
           <img v-if="imageUrl2" :src="imageUrl2" class="avatar">
-          <i v-else class="el-icon-plus avatar-uploader-icon" />
+          <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
         </el-upload>
         <br><el-button type="primary" @click="setrebig">恢复默认横幅风格</el-button>
       </div></el-col>
@@ -63,44 +63,44 @@
           :before-upload="beforeAvatarUpload"
         >
           <img v-if="imageUrl3" :src="imageUrl3" class="avatar">
-          <i v-else class="el-icon-plus avatar-uploader-icon" />
+          <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
         </el-upload>
         <br><el-button type="primary" @click="setresmall">恢复默认LOGO风格</el-button>
       </div></el-col>
     </el-row><br>
-    <el-divider><i class="el-icon-s-promotion" />展示名称</el-divider>
+    <el-divider><el-icon><Promotion /></el-icon>展示名称</el-divider>
     <el-form :inline="true" :model="formtitle" class="demo-form-inline">
       <el-form-item>
-        <span slot="label">
+        <template #label>
           <span class="span-box">
             &nbsp;&nbsp;<span>登录页名称</span>
             <el-tooltip style="diaplay:inline" effect="dark" content="登录页面展示的名称,仅在LOGO风格的时候会展示名称。" placement="top">
-              <i class="el-icon-info" />
+              <el-icon><InfoFilled /></el-icon>
             </el-tooltip>
           </span>
-        </span>
+        </template>
         <el-input v-model="formtitle.title" placeholder="默认显示:TenSunS" />
       </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="setitle">设置名称</el-button>
       </el-form-item>
       <el-form-item>
-        &nbsp;&nbsp;&nbsp;&nbsp;<el-button type="info" icon="el-icon-refresh-left" @click="setretitle">恢复默认名称</el-button>
+        &nbsp;&nbsp;&nbsp;&nbsp;<el-button type="info" :icon="RefreshLeft" @click="setretitle">恢复默认名称</el-button>
       </el-form-item>
-      <el-divider><i class="el-icon-s-promotion" />壁纸模式</el-divider>
+      <el-divider><el-icon><Promotion /></el-icon>壁纸模式</el-divider>
       <el-form-item>
-        <span slot="label">
+        <template #label>
           <span class="span-box">
             &nbsp;&nbsp;<span>登录框位置</span>
             <el-tooltip style="diaplay:inline" effect="dark" content="登录框位置仅壁纸模式可用，默认位置的值是450，增大该值，登录框位置下移。" placement="top">
-              <i class="el-icon-info" />
+              <el-icon><InfoFilled /></el-icon>
             </el-tooltip>
           </span>
-        </span>
+        </template>
         <el-input v-model="formtitle.height" placeholder="壁纸模式默认位置值:450" />
       </el-form-item>
       <el-form-item>
-        <el-button type="warning" icon="el-icon-magic-stick" @click="setnologo">设置并进入壁纸模式</el-button>
+        <el-button type="warning" :icon="MagicStick" @click="setnologo">设置并进入壁纸模式</el-button>
       </el-form-item>
     </el-form>
 
@@ -108,11 +108,14 @@
 </template>
 
 <script>
+import { RefreshLeft, MagicStick } from '@element-plus/icons-vue'
 import { postitle, postnologo, rebig, resmall, rebgimg, retitle } from '@/api/login'
 
 export default {
   data() {
     return {
+      RefreshLeft,
+      MagicStick,
       myHeaders: { Authorization: this.$store.getters.token },
       imageUrl1: '',
       imageUrl2: '',
@@ -209,6 +212,11 @@ export default {
     height: 178px;
     line-height: 178px;
     text-align: center;
+  }
+  /* el-icon 默认 width/height 为 1em，这里显式覆盖，保证上传占位图标与原 <i> 版本一致 */
+  .el-icon.avatar-uploader-icon {
+    width: 178px;
+    height: 178px;
   }
   .avatar {
     width: 178px;

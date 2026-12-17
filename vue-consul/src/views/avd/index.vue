@@ -1,8 +1,8 @@
 <template>
   <div class="app-container">
-    <el-button class="filter-item" type="primary" icon="el-icon-edit" @click="handleCreate">配置漏洞通知</el-button>
-    <el-button class="filter-item" type="warning" icon="el-icon-magic-stick" @click="handleRun">测试一次</el-button>
-    <el-dialog title="配置漏洞通知" :visible.sync="dialogFormVisible" width="45%">
+    <el-button class="filter-item" type="primary" :icon="Edit" @click="handleCreate">配置漏洞通知</el-button>
+    <el-button class="filter-item" type="warning" :icon="MagicStick" @click="handleRun">测试一次</el-button>
+    <el-dialog title="配置漏洞通知" v-model="dialogFormVisible" width="45%">
       <el-form ref="dataForm" :model="avd_config" label-position="right" label-width="auto" style="width: 90%; margin-left: 20px;">
         <el-form-item label="漏洞采集">
           <el-switch v-model="avd_config.switch" /><br>
@@ -30,21 +30,23 @@
           <el-input v-model="avd_config.feishuwh" type="textarea" autosize /><font size="3px" color="#ff0000">机器人安全设置的自定义关键词请设置为：<strong>漏洞告警</strong></font>
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="dialogFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="createData">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="dialogFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="createData">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
     <el-table v-loading="listLoading" :data="avd_list" :default-sort="{ prop: 'avd_time', order: 'descending' }" border fit highlight-current-row style="width: 100%;">
       <el-table-column type="index" align="center" />
       <el-table-column prop="avd_id" label="AVD编号" sortable align="center" width="150" />
       <el-table-column prop="avd_name" label="漏洞名称" sortable align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
-          <el-link type="primary" style="font-weight:bold" :href="row.avd_id_url" target="_blank"><i class="el-icon-view el-icon--left" />{{ row.avd_name }}</el-link>
+        <template #default="{row}">
+          <el-link type="primary" style="font-weight:bold" :href="row.avd_id_url" target="_blank"><el-icon class="el-icon--left"><View /></el-icon>{{ row.avd_name }}</el-link>
         </template>
       </el-table-column>
       <el-table-column prop="avd_type" label="漏洞类型" sortable align="center" width="220" show-overflow-tooltip />
@@ -57,9 +59,12 @@
 
 <script>
 import { getAvdList, getAvdConfig, postAvdJob, postAvdRun } from '@/api/avd'
+import { Edit, MagicStick } from '@element-plus/icons-vue'
 export default {
   data() {
     return {
+      Edit,
+      MagicStick,
       listLoading: false,
       dialogFormVisible: false,
       avd_config: { switch: false, wecom: false, dingding: false, feishu: false, wecomwh: '', dingdingwh: '', feishuwh: '' },

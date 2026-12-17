@@ -1,7 +1,7 @@
 <template>
   <div class="app-container">
     <el-alert type="success" center close-text="朕知道了">
-      <el-link icon="el-icon-warning" type="success"
+      <el-link :icon="Warning" type="success"
         href="https://github.com/starsliao/TenSunS/blob/main/docs/%E5%A6%82%E4%BD%95%E6%8A%8A%E4%B8%BB%E6%9C%BA%E8%87%AA%E5%8A%A8%E5%90%8C%E6%AD%A5%E5%88%B0JumpServer.md"
         target="_blank">应用场景：如何优雅的把主机信息自动同步到JumpServer</el-link>
     </el-alert>
@@ -14,17 +14,19 @@
       <el-option v-for="item in account_list" :key="item" :label="item" :value="item" />
     </el-select>
     <el-tooltip effect="light" content="查询所有" placement="top">
-      <el-button class="filter-item" style="margin-left: 10px;" type="success" icon="el-icon-magic-stick" circle
+      <el-button class="filter-item" style="margin-left: 10px;" type="success" :icon="MagicStick" circle
         @click="resetData" />
     </el-tooltip>
-    <el-button class="filter-item" type="primary" icon="el-icon-edit" @click="handleCreate">接入JumpServer</el-button>
-    <el-dialog :visible.sync="dialogFormVisible" width="44%">
-      <div slot="title" class="header-title">
-        <span style="font-size:16px;font-weight:bold;">接入JumpServer</span>&nbsp;&nbsp;
-        <el-link type="primary"
-          href="https://github.com/starsliao/TenSunS/blob/main/docs/%E5%A6%82%E4%BD%95%E6%8A%8A%E4%B8%BB%E6%9C%BA%E8%87%AA%E5%8A%A8%E5%90%8C%E6%AD%A5%E5%88%B0JumpServer.md"
-          target="_blank" icon="el-icon-question">如何填写</el-link>
-      </div>
+    <el-button class="filter-item" type="primary" :icon="Edit" @click="handleCreate">接入JumpServer</el-button>
+    <el-dialog v-model="dialogFormVisible" width="44%">
+      <template #title>
+        <div class="header-title">
+          <span style="font-size:16px;font-weight:bold;">接入JumpServer</span>&nbsp;&nbsp;
+          <el-link type="primary"
+            href="https://github.com/starsliao/TenSunS/blob/main/docs/%E5%A6%82%E4%BD%95%E6%8A%8A%E4%B8%BB%E6%9C%BA%E8%87%AA%E5%8A%A8%E5%90%8C%E6%AD%A5%E5%88%B0JumpServer.md"
+            target="_blank" :icon="QuestionFilled">如何填写</el-link>
+        </div>
+      </template>
       <el-form ref="dataForm" :model="jms_config" label-position="right" label-width="auto"
         style="width: 90%; margin-left: 20px;">
         <el-form-item label="JumpServer URL">
@@ -62,14 +64,16 @@
         <el-input v-model="jms_config.custom_ecs_info" :autosize="{ minRows: 5, maxRows: 18 }" type="textarea"
           placeholder="请输入标准Json格式，无特殊主机请留空。" class="filter-item" style="width: 530px;" />
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="dialogFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="createData">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="dialogFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="createData">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
     <el-table v-loading="listLoading" :data="ecs_list" border fit highlight-current-row style="width: 100%;">
       <el-table-column type="index" align="center" width="30" />
@@ -80,11 +84,13 @@
       <el-table-column prop="count_mem" label="总内存" sortable align="center" width="120" />
       <el-table-column prop="count_cpu" label="总CPU" sortable align="center" width="110" />
       <el-table-column prop="count_ecs" label="资源数" sortable align="center" width="100">
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <span style="font-weight:bold">{{ row.count_ecs }} </span>
           <el-tooltip style="diaplay:inline" effect="dark" placement="top">
-            <div slot="content"> 开机：{{ row.count_on }}，关机：{{ row.count_off }} </div>
-            <i class="el-icon-info" />
+            <template #content> 开机：{{ row.count_on }}，关机：{{ row.count_off }} </template>
+            <el-icon>
+              <InfoFilled />
+            </el-icon>
           </el-tooltip>
         </template>
       </el-table-column>
@@ -93,18 +99,18 @@
       <el-table-column prop="interval" label="同步间隔" sortable align="center" />
       <el-table-column prop="nextime" label="下次同步" sortable align="center" />
       <el-table-column label="同步" align="center" width="60" class-name="small-padding fixed-width">
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <el-switch v-model="row.sync" active-color="#13ce66"
             @change="fetchSwitch(row.vendor, row.account, row.sync)" />
         </template>
       </el-table-column>
     </el-table>
-    <el-dialog title="开启同步JumpServer" :visible.sync="swFormVisible" :before-close="fetchData" width="33%">
+    <el-dialog title="开启同步JumpServer" v-model="swFormVisible" :before-close="fetchData" width="33%">
       <el-form ref="dataForm" :model="jms_sync" label-position="right" label-width="auto"
         style="width: 90%; margin-left: 20px;">
         <el-form-item label="同步间隔">
           <el-input v-model="jms_sync.interval" style="width: 180px;" type="number">
-            <template slot="append">分钟</template>
+            <template #append>分钟</template>
           </el-input>
         </el-form-item>
         <el-form-item required label="新节点ID">
@@ -112,14 +118,16 @@
         </el-form-item>
         <font size="3px" color="#ff0000">注意：每个云账号必须在JumpServer创建一个新节点！<br><br>JumpServer中已有的同名主机不会同步，日志可查看同名信息。</font>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="fetchData">
-          取消
-        </el-button>
-        <el-button type="primary" @click="createSync(jms_sync)">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="fetchData">
+            取消
+          </el-button>
+          <el-button type="primary" @click="createSync(jms_sync)">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 
@@ -130,6 +138,10 @@ import { getJmsList, getJmsConfig, postJmsConfig, postJmsSwitch, postJmsSync } f
 export default {
   data() {
     return {
+      Warning,
+      MagicStick,
+      Edit,
+      QuestionFilled,
       jms_config: { ver: 'V2', url: '', token: '', linuxport: '22', linuxuid: '', winport: '3389', winuid: '', custom_ecs_info: '' },
       listLoading: false,
       dialogFormVisible: false,

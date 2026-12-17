@@ -37,7 +37,8 @@ export default {
       ostype_list: ['linux', 'windows'],
       services_dict: {},
       // 服务发现方式：consul = Prometheus 通过 Consul 自动发现；http = 通过 TenSunS 的 HTTP SD 接口发现
-      sd_type: 'consul',
+      // 默认使用 HTTP SD（无需 Prometheus 直连 Consul），需要时可在页面上切回 Consul SD
+      sd_type: 'http',
       sd_host: '',
       configs: '该功能用于生成Prometheus的JOB配置：\n\n1. Consul SD：Prometheus通过Consul自动发现主机。\n2. HTTP SD：Prometheus通过TenSunS的HTTP SD接口自动发现主机，无需直连Consul。\n\n选择服务与系统类型后，点击生成配置。'
     }

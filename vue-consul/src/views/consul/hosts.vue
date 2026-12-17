@@ -3,9 +3,11 @@
     <el-row :gutter="30" type="flex" class="row-bg" justify="center">
       <el-col :span="8">
         <el-card shadow="always">
-          <div slot="header" class="clearfix">
-            <span><el-button type="primary" icon="el-icon-s-platform" size="medium" circle /> 主机</span>
-          </div>
+          <template #header>
+            <div class="clearfix">
+              <span><el-button type="primary" :icon="Platform" size="default" circle /> 主机</span>
+            </div>
+          </template>
           <el-descriptions direction="vertical" :column="2" border>
             <el-descriptions-item v-for="( value, label ) in host" :key="label" :label="label">{{ value }}</el-descriptions-item>
           </el-descriptions>
@@ -13,9 +15,11 @@
       </el-col>
       <el-col :span="8">
         <el-card shadow="always">
-          <div slot="header" class="clearfix">
-            <span><el-button type="success" icon="el-icon-cpu" size="medium" circle /> CPU</span>
-          </div>
+          <template #header>
+            <div class="clearfix">
+              <span><el-button type="success" :icon="Cpu" size="default" circle /> CPU</span>
+            </div>
+          </template>
           <el-descriptions direction="vertical" :column="2" border>
             <el-descriptions-item v-for="( value, label ) in cpu" :key="label" :label="label">{{ value }}</el-descriptions-item>
           </el-descriptions>
@@ -26,9 +30,11 @@
     <el-row :gutter="30" type="flex" class="row-bg" justify="center">
       <el-col :span="8">
         <el-card shadow="always">
-          <div slot="header" class="clearfix">
-            <span><el-button type="warning" icon="el-icon-set-up" size="medium" circle /> 内存</span>
-          </div>
+          <template #header>
+            <div class="clearfix">
+              <span><el-button type="warning" :icon="SetUp" size="default" circle /> 内存</span>
+            </div>
+          </template>
           <el-descriptions direction="vertical" :column="2" border>
             <el-descriptions-item v-for="( value, label ) in memory" :key="label" :label="label">{{ value }}</el-descriptions-item>
           </el-descriptions>
@@ -37,9 +43,11 @@
       </el-col>
       <el-col :span="8">
         <el-card shadow="always">
-          <div slot="header" class="clearfix">
-            <span><el-button type="info" icon="el-icon-coin" size="medium" circle /> 磁盘</span>
-          </div>
+          <template #header>
+            <div class="clearfix">
+              <span><el-button type="info" :icon="Coin" size="default" circle /> 磁盘</span>
+            </div>
+          </template>
           <el-descriptions direction="vertical" :column="3" border>
             <el-descriptions-item v-for="( value, label ) in disk" :key="label" :label="label">{{ value }}</el-descriptions-item>
           </el-descriptions>
@@ -52,9 +60,14 @@
 
 <script>
 import { getHosts } from '@/api/consul'
+import { Platform, Cpu, SetUp, Coin } from '@element-plus/icons-vue'
 export default {
   data() {
     return {
+      Platform,
+      Cpu,
+      SetUp,
+      Coin,
       listLoading: true,
       host: {},
       cpu: {},

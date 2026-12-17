@@ -14,12 +14,12 @@
         <el-option v-for="item in group_list" :key="item" :label="item" :value="item" />
       </el-select>
       <el-tooltip effect="light" content="点击清空查询条件" placement="top">
-        <el-button class="filter-item" style="margin-left: 10px;" type="primary" icon="el-icon-refresh" circle @click="handleReset" />
+        <el-button class="filter-item" style="margin-left: 10px;" type="primary" :icon="Refresh" circle @click="handleReset" />
       </el-tooltip>
-      <el-button class="filter-item" type="primary" icon="el-icon-edit" @click="handleCreate">
+      <el-button class="filter-item" type="primary" :icon="Edit" @click="handleCreate">
         新增
       </el-button>
-      <el-button v-waves :loading="downloadLoading" class="filter-item" type="success" icon="el-icon-download" @click="handleDownload">
+      <el-button v-waves :loading="downloadLoading" class="filter-item" type="success" :icon="Download" @click="handleDownload">
         导出
       </el-button>
       <el-upload
@@ -35,22 +35,22 @@
         :multiple="false"
       >
         <el-tooltip effect="light" content="点击【导出】可获取导入模板" placement="top">
-          <el-button v-waves style="margin-left: 9px;margin-top: 0px;" :loading="downloadLoading" class="filter-item" type="warning" icon="el-icon-upload2">
+          <el-button v-waves style="margin-left: 9px;margin-top: 0px;" :loading="downloadLoading" class="filter-item" type="warning" :icon="Upload">
             导入
           </el-button>
         </el-tooltip>
       </el-upload>
-      <el-button class="filter-item" type="danger" icon="el-icon-delete" @click="handleDelAll">
+      <el-button class="filter-item" type="danger" :icon="Delete" @click="handleDelAll">
         批量删除
       </el-button>
       <div style="float: right;margin-left: 9px;">
-        <el-input v-model="iname" prefix-icon="el-icon-search" placeholder="请输入名称或实例进行筛选" clearable style="width:180px" class="filter-item" @input="inameFilter(iname)" />
+        <el-input v-model="iname" :prefix-icon="Search" placeholder="请输入名称或实例进行筛选" clearable style="width:180px" class="filter-item" @input="inameFilter(iname)" />
       </div>
     </div>
 
     <el-table
       v-loading="listLoading"
-      :data="all_list.filter(data => !iname || (data.name.toLowerCase().includes(iname.toLowerCase()) || data.instance.toLowerCase().includes(iname.toLowerCase())))"
+      :data="filteredList"
       border
       fit
       highlight-current-row
@@ -59,65 +59,65 @@
     >
       <el-table-column type="selection" align="center" width="35" />
       <el-table-column label="ID" align="center" width="40px">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ scope.$index+1 }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="vendor" label="机房/公司" sortable align="center">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.vendor }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="account" label="租户/部门" sortable align="center">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.account }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="region" label="区域/项目" sortable align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.region }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="group" label="分组/环境" sortable align="center">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.group }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="name" label="名称" sortable align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.name }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="instance" label="实例" sortable align="center" width="160" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.instance }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="ver" label="版本" sortable align="center" width="90">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.ver }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="exporter" label="Exporter" sortable align="center" width="150" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.exporter }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
-        <template slot-scope="{row}">
-          <el-button type="primary" size="mini" @click="handleUpdate(row)">
+        <template #default="{row}">
+          <el-button type="primary" size="small" @click="handleUpdate(row)">
             编辑
           </el-button>
-          <el-button size="mini" type="danger" @click="handleDelete(row)">
+          <el-button size="small" type="danger" @click="handleDelete(row)">
             删除
           </el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <pagination v-show="total>0" :total="total" :page.sync="listQuery.page" :limit.sync="listQuery.limit" @pagination="handleFilter" />
+    <pagination v-show="total>0" :total="total" v-model:page="listQuery.page" v-model:limit="listQuery.limit" @pagination="handleFilter" />
 
-    <el-dialog :title="textMap[dialogStatus]" :visible.sync="dialogFormVisible" width="37%">
+    <el-dialog :title="textMap[dialogStatus]" v-model="dialogFormVisible" width="37%">
       <el-form ref="dataForm" :rules="rules" :model="temp" label-position="right" label-width="auto" style="width: 90%; margin-left: 20px;">
         <font size="3px" color="#ff0000">【注意：前5个字段组合后需唯一，重复会覆盖已有监控项!】</font>
         <el-form-item label="机房/公司" prop="vendor">
@@ -150,17 +150,19 @@
           </el-form-item>
         </el-form>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button v-if="dialogStatus==='create'" type="primary" @click="createAndNew">
-          确认并新增
-        </el-button>
-        <el-button @click="dialogFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="dialogStatus==='create'?createData():updateData()">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button v-if="dialogStatus==='create'" type="primary" @click="createAndNew">
+            确认并新增
+          </el-button>
+          <el-button @click="dialogFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="dialogStatus==='create'?createData():updateData()">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
 
   </div>
@@ -169,6 +171,7 @@
 <script>
 import waves from '@/directive/waves' // waves directive
 import Pagination from '@/components/Pagination' // secondary package based on el-pagination
+import { Refresh, Edit, Download, Upload, Delete, Search } from '@element-plus/icons-vue'
 
 import { getAllList, getAllInfo, addService, updateService, delService } from '@/api/selfes'
 export default {
@@ -203,6 +206,7 @@ export default {
       }
     }
     return {
+      Refresh, Edit, Download, Upload, Delete, Search,
       myHeaders: { Authorization: this.$store.getters.token },
       all_list: [],
       pall_list: [],
@@ -270,6 +274,13 @@ export default {
   },
 
   computed: {
+    filteredList() {
+      const keyword = (this.iname || '').toLowerCase()
+      if (!keyword) return this.all_list
+      return this.all_list.filter(data =>
+        data.name.toLowerCase().includes(keyword) ||
+        data.instance.toLowerCase().includes(keyword))
+    },
     cvendor() {
       return this.listQuery.vendor
     },
@@ -510,7 +521,7 @@ export default {
             message: response.data,
             type: 'success'
           })
-          this.$delete(this.all_list, this.all_list.indexOf(row))
+          this.all_list.splice(this.all_list.indexOf(row), 1)
         })
       }).catch(() => {
         this.$message({
@@ -532,7 +543,7 @@ export default {
               type: 'success'
             })
           })
-          this.$delete(this.all_list, this.all_list.indexOf(this.multipleSelection[i]))
+          this.all_list.splice(this.all_list.indexOf(this.multipleSelection[i]), 1)
         }
       }).catch(() => {
         this.$message({

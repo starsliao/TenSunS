@@ -1,13 +1,13 @@
 <template>
   <div class="app-container">
     <el-alert type="success" center close-text="朕知道了">
-      <el-link icon="el-icon-warning" type="success"
+      <el-link :icon="Warning" type="success"
         href="https://github.com/starsliao/TenSunS/blob/main/docs/ECS%E4%B8%BB%E6%9C%BA%E7%9B%91%E6%8E%A7.md"
         target="_blank">应用场景：1.使用TenSunS管理ECS主机监控</el-link>&nbsp;&nbsp;
-      <el-link icon="el-icon-warning" type="primary"
+      <el-link :icon="Warning" type="primary"
         href="https://github.com/starsliao/TenSunS/blob/main/docs/%E5%A6%82%E4%BD%95%E4%BC%98%E9%9B%85%E7%9A%84%E4%BD%BF%E7%94%A8%E4%B8%80%E4%B8%AAmysqld_exporter%E7%9B%91%E6%8E%A7%E6%89%80%E6%9C%89%E7%9A%84MySQL%E5%AE%9E%E4%BE%8B.md"
         target="_blank">2.使用1个mysqld_exporter监控所有的MySQL实例</el-link>&nbsp;&nbsp;
-      <el-link icon="el-icon-warning" type="warning"
+      <el-link :icon="Warning" type="warning"
         href="https://github.com/starsliao/TenSunS/blob/main/docs/%E4%BD%BF%E7%94%A8%E4%B8%80%E4%B8%AAredis_exporter%E7%9B%91%E6%8E%A7%E6%89%80%E6%9C%89%E7%9A%84Redis%E5%AE%9E%E4%BE%8B.md"
         target="_blank">3.使用一个redis_exporter监控所有的Redis实例</el-link>
     </el-alert>
@@ -25,18 +25,18 @@
     </el-select>
 
     <el-tooltip effect="light" content="清空查询条件" placement="top">
-      <el-button class="filter-item" style="margin-left: 10px;" type="info" icon="el-icon-delete" circle
+      <el-button class="filter-item" style="margin-left: 10px;" type="info" :icon="Delete" circle
         @click="resetData" />
     </el-tooltip>
-    <el-button class="filter-item" type="primary" icon="el-icon-s-promotion" @click="handleCreate">
+    <el-button class="filter-item" type="primary" :icon="Promotion" @click="handleCreate">
       新增云资源
     </el-button>
-    <el-button class="filter-item" type="warning" icon="el-icon-edit" @click="handleEdit">
+    <el-button class="filter-item" type="warning" :icon="Edit" @click="handleEdit">
       编辑云资源
     </el-button>
     <div style="float: right;">
       <el-tooltip effect="light" content="刷新当前页面" placement="top">
-        <el-button class="filter-item" style="margin-left: 10px;" type="primary" icon="el-icon-refresh" circle
+        <el-button class="filter-item" style="margin-left: 10px;" type="primary" :icon="Refresh" circle
           @click="fetchData" />
       </el-tooltip>
     </div>
@@ -47,9 +47,9 @@
       <el-table-column prop="vendor" label="云厂商" sortable align="center" />
       <el-table-column prop="account" label="账户" sortable align="center" />
       <el-table-column prop="itype" label="资源" sortable align="center">
-        <template slot-scope="{row}">
-          <div v-if="row.itype !== 'group'" slot="reference" class="name-wrapper">
-            <el-tag size="medium">{{ row.itype.toUpperCase() }}</el-tag>
+        <template #default="{row}">
+          <div v-if="row.itype !== 'group'" class="name-wrapper">
+            <el-tag size="default">{{ row.itype.toUpperCase() }}</el-tag>
           </div>
           <div v-else>
             <span>{{ row.itype }} </span>
@@ -58,41 +58,41 @@
       </el-table-column>
       <el-table-column prop="region" label="区域" sortable align="center" />
       <el-table-column prop="count" label="资源数" sortable align="center">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span style="font-weight:bold">{{ row.count }} </span>
           <el-tooltip v-if="row.itype !== 'group'" style="diaplay:inline" effect="dark" placement="top">
-            <div slot="content"> 开机：{{ row.on }}，关机：{{ row.off }} </div>
-            <i class="el-icon-info" />
+            <template #content> 开机：{{ row.on }}，关机：{{ row.off }} </template>
+            <el-icon><InfoFilled /></el-icon>
           </el-tooltip>
         </template>
       </el-table-column>
       <el-table-column prop="runtime" label="上次同步" sortable align="center" />
       <el-table-column prop="interval" label="同步间隔" sortable align="center">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span>{{ row.interval }}分钟</span>
         </template>
       </el-table-column>
       <el-table-column prop="nextime" label="下次同步" sortable align="center" />
       <el-table-column label="操作" align="center" width="280" class-name="small-padding fixed-width">
-        <template slot-scope="{row}">
-          <el-button type="success" size="mini"
+        <template #default="{row}">
+          <el-button type="success" size="small"
             @click="row.itype === 'group' ? handleEnt(row.jobid) : handleRes(row.itype, row.jobid)">
             查看
           </el-button>
-          <el-button type="warning" size="mini" @click="handleRun(row.jobid)">
+          <el-button type="warning" size="small" @click="handleRun(row.jobid)">
             同步
           </el-button>
-          <el-button type="primary" size="mini" @click="handleUpdate(row)">
+          <el-button type="primary" size="small" @click="handleUpdate(row)">
             编辑
           </el-button>
-          <el-button type="danger" size="mini" @click="handleDelete(row.jobid)">
+          <el-button type="danger" size="small" @click="handleDelete(row.jobid)">
             删除
           </el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <el-dialog title="查看组信息" :visible.sync="entFormVisible" width="60%">
+    <el-dialog title="查看组信息" v-model="entFormVisible" width="60%">
       <el-table v-loading="listLoading" :data="entlist" height="540" border fit highlight-current-row
         style="width: 100%;">
         <el-table-column type="index" align="center" />
@@ -101,7 +101,7 @@
       </el-table>
     </el-dialog>
 
-    <el-dialog title="新增云资源" :visible.sync="newFormVisible" width="45%">
+    <el-dialog title="新增云资源" v-model="newFormVisible" width="45%">
       <el-form ref="dataForm" :rules="rules" :model="ecsJob" label-position="right" label-width="auto"
         style="width: 90%; margin-left: 1px;">
         <el-form-item label="云厂商" prop="vendor">
@@ -114,15 +114,15 @@
           <span v-if="ecsJob.vendor === 'alicloud' || ecsJob.vendor === 'tencent_cloud'">已支持采集ECS标签(key不能是中文)</span>
         </el-form-item>
         <el-form-item prop="account">
-          <span slot="label">
+          <template #label>
             <span class="span-box">
               <span>账户</span>
               <el-tooltip style="diaplay:inline" effect="dark" content="用来区分云厂商不同云账户的标识，支持中文，例如用主账户的名称。"
                 placement="top">
-                <i class="el-icon-info" />
+                <el-icon><InfoFilled /></el-icon>
               </el-tooltip>
             </span>
-          </span>
+          </template>
           <el-input v-model="ecsJob.account" />
         </el-form-item>
         <el-form-item label="Access Key" prop="ak">
@@ -140,28 +140,28 @@
 
         <el-form-item label="资源类型">
           <el-checkbox-group v-model="restype">
-            <el-checkbox label="group" disabled>分组</el-checkbox>
-            <el-checkbox label="ecs">ECS</el-checkbox>
-            <el-checkbox label="rds">MySQL</el-checkbox>
-            <el-checkbox label="redis">REDIS</el-checkbox>
-            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" label="kafka">KAFKA</el-checkbox>
-            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" label="es">ES</el-checkbox>
-            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" label="lightserver">轻量服务器</el-checkbox>
+            <el-checkbox value="group" disabled>分组</el-checkbox>
+            <el-checkbox value="ecs">ECS</el-checkbox>
+            <el-checkbox value="rds">MySQL</el-checkbox>
+            <el-checkbox value="redis">REDIS</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" value="kafka">KAFKA</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" value="es">ES</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(ecsJob.vendor)" value="lightserver">轻量服务器</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
         <el-form-item v-if="restype.includes('ecs')" label="优先获取外网IP" prop="isextip">
           <el-checkbox v-model="ecsJob.isextip">(仅支持ECS)</el-checkbox>
         </el-form-item>
         <el-form-item prop="proj_interval">
-          <span slot="label">
+          <template #label>
             <span class="span-box">
               <span>分组同步间隔(分钟)</span>
               <el-tooltip style="diaplay:inline" effect="dark"
                 content="分组是采集云厂商用于资源分组的字段，阿里云：资源组，华为云：企业项目，腾讯云：所属项目。请在创建云主机时设置好属组。" placement="top">
-                <i class="el-icon-info" />
+                <el-icon><InfoFilled /></el-icon>
               </el-tooltip>
             </span>
-          </span>
+          </template>
           <el-input v-model="ecsJob.proj_interval" />
         </el-form-item>
         <el-form-item v-if="restype.includes('ecs')" label="ECS同步间隔(分钟)" prop="ecs_interval">
@@ -184,20 +184,22 @@
         </el-form-item>
       </el-form>
 
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="createAndNew()">
-          确认并新增
-        </el-button>
-        <el-button @click="newFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="createData()">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="createAndNew()">
+            确认并新增
+          </el-button>
+          <el-button @click="newFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="createData()">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
 
-    <el-dialog title="编辑云资源" :visible.sync="editFormVisible" width="45%">
+    <el-dialog title="编辑云资源" v-model="editFormVisible" width="45%">
       <el-form ref="dataForm" :rules="rules" :model="editJob" label-position="right" label-width="auto"
         style="width: 90%; margin-left: 1px;">
         <el-form-item label="云厂商" prop="vendor">
@@ -231,28 +233,28 @@
 
         <el-form-item label="资源类型">
           <el-checkbox-group v-model="editJob.restype">
-            <el-checkbox label="group" disabled>分组</el-checkbox>
-            <el-checkbox label="ecs">ECS</el-checkbox>
-            <el-checkbox label="rds">MySQL</el-checkbox>
-            <el-checkbox label="redis">REDIS</el-checkbox>
-            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" label="kafka">KAFKA</el-checkbox>
-            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" label="es">ES</el-checkbox>
-            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" label="lightserver">轻量服务器</el-checkbox>
+            <el-checkbox value="group" disabled>分组</el-checkbox>
+            <el-checkbox value="ecs">ECS</el-checkbox>
+            <el-checkbox value="rds">MySQL</el-checkbox>
+            <el-checkbox value="redis">REDIS</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" value="kafka">KAFKA</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" value="es">ES</el-checkbox>
+            <el-checkbox v-if="['alicloud', 'tencent_cloud', 'huaweicloud'].includes(editJob.vendor)" value="lightserver">轻量服务器</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
         <el-form-item v-if="editJob.restype.includes('ecs')" label="优先获取外网IP" prop="isextip">
           <el-checkbox v-model="editJob.isextip">(仅支持ECS)</el-checkbox>
         </el-form-item>
         <el-form-item prop="proj_interval">
-          <span slot="label">
+          <template #label>
             <span class="span-box">
               <span>分组同步间隔(分钟)</span>
               <el-tooltip style="diaplay:inline" effect="dark"
                 content="分组是采集云厂商用于资源分组的字段，阿里云：资源组，华为云：企业项目，腾讯云：所属项目。请在创建云主机时设置好属组。" placement="top">
-                <i class="el-icon-info" />
+                <el-icon><InfoFilled /></el-icon>
               </el-tooltip>
             </span>
-          </span>
+          </template>
           <el-input v-model="editJob.proj_interval" />
         </el-form-item>
         <el-form-item v-if="editJob.restype.includes('ecs')" label="ECS同步间隔(分钟)" prop="ecs_interval">
@@ -275,31 +277,35 @@
         </el-form-item>
       </el-form>
 
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="editFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="editData(editJob)">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="editFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="editData(editJob)">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
 
-    <el-dialog title="更新同步间隔" :visible.sync="upFormVisible" width="30%">
+    <el-dialog title="更新同步间隔" v-model="upFormVisible" width="30%">
       <el-form ref="dataForm" :rules="rules" :model="upjob" label-position="right" label-width="130px"
         style="margin-left: 20px;">
         <el-form-item label="同步间隔(分钟)" prop="interval">
           <el-input v-model="upjob.interval" placeholder="请输入" clearable style="width: 150px" class="filter-item" />
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="upFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="updateData()">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="upFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="updateData()">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -317,6 +323,11 @@ export default {
       }
     }
     return {
+      Delete,
+      Promotion,
+      Edit,
+      Refresh,
+      Warning,
       dialogStatus: '',
       listLoading: false,
       joblist: [],

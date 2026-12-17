@@ -1,7 +1,7 @@
 <template>
   <div class="app-container">
     <el-alert type="success" center close-text="朕知道了">
-      <el-link icon="el-icon-warning" type="success"
+      <el-link :icon="Warning" type="success"
         href="https://github.com/starsliao/TenSunS/blob/main/docs/blackbox%E7%AB%99%E7%82%B9%E7%9B%91%E6%8E%A7.md"
         target="_blank">应用场景：如何优雅的使用Consul管理Blackbox站点监控</el-link>
     </el-alert>
@@ -21,13 +21,13 @@
         <el-option v-for="item in env_list" :key="item" :label="item" :value="item" />
       </el-select>
       <el-tooltip effect="light" content="点击清空查询条件" placement="top">
-        <el-button class="filter-item" style="margin-left: 10px;" type="primary" icon="el-icon-refresh" circle
+        <el-button class="filter-item" style="margin-left: 10px;" type="primary" :icon="Refresh" circle
           @click="handleReset" />
       </el-tooltip>
-      <el-button class="filter-item" type="primary" icon="el-icon-edit" @click="handleCreate">
+      <el-button class="filter-item" type="primary" :icon="Edit" @click="handleCreate">
         新增
       </el-button>
-      <el-button v-waves :loading="downloadLoading" class="filter-item" type="success" icon="el-icon-download"
+      <el-button v-waves :loading="downloadLoading" class="filter-item" type="success" :icon="Download"
         @click="handleDownload">
         导出
       </el-button>
@@ -36,87 +36,88 @@
         :show-file-list="false" :multiple="false">
         <el-tooltip effect="light" content="点击【导出】可获取导入模板" placement="top">
           <el-button v-waves style="margin-left: 10px;margin-top: 0px;" :loading="downloadLoading" class="filter-item"
-            type="warning" icon="el-icon-upload2">
+            type="warning" :icon="Upload">
             导入
           </el-button>
         </el-tooltip>
       </el-upload>
-      <el-button class="filter-item" type="danger" icon="el-icon-delete" @click="handleDelAll">
+      <el-button class="filter-item" type="danger" :icon="Delete" @click="handleDelAll">
         批量删除
       </el-button>
       <div style="float: right;margin-left: 10px;">
-        <el-input v-model="iname" prefix-icon="el-icon-search" placeholder="名称或URL筛选" clearable style="width:180px"
+        <el-input v-model="iname" :prefix-icon="Search" placeholder="名称或URL筛选" clearable style="width:180px"
           class="filter-item" @input="inameFilter(iname)" />
       </div>
     </div>
 
-    <el-table v-loading="listLoading"
-      :data="all_list.filter(data => !iname || (data.name.toLowerCase().includes(iname.toLowerCase()) || data.instance.toLowerCase().includes(iname.toLowerCase())))"
+    <el-table v-loading="listLoading" :data="filteredList"
       border fit highlight-current-row style="width: 100%;" @selection-change="handleSelectionChange">
       <el-table-column type="selection" align="center" width="35" />
       <el-table-column label="ID" align="center" width="40px">
-        <template slot-scope="scope">
+        <template #default="scope">
           <span>{{ scope.$index + 1 }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="module" label="监控类型" sortable width="130px" align="center">
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <span>{{ row.module }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="company" label="公司部门" sortable width="110px" align="center">
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <span>{{ row.company }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="project" label="项目" sortable width="180px" align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <span>{{ row.project }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="env" label="环境" sortable align="center" width="73px">
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <span>{{ row.env }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="name" label="名称" sortable width="200px" align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <span>{{ row.name }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="instance" label="URL" sortable align="center" show-overflow-tooltip>
-        <template slot-scope="{row}">
+        <template #default="{ row }">
           <span style="font-size: 12px">{{ row.instance }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
-        <template slot-scope="{row}">
-          <el-button type="primary" size="mini" @click="handleUpdate(row)">
+        <template #default="{ row }">
+          <el-button type="primary" size="small" @click="handleUpdate(row)">
             编辑
           </el-button>
-          <el-button size="mini" type="danger" @click="handleDelete(row)">
+          <el-button size="small" type="danger" @click="handleDelete(row)">
             删除
           </el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <pagination v-show="total > 0" :total="total" :page.sync="listQuery.page" :limit.sync="listQuery.limit"
+    <pagination v-show="total > 0" :total="total" v-model:page="listQuery.page" v-model:limit="listQuery.limit"
       @pagination="handleFilter" />
 
-    <el-dialog :title="textMap[dialogStatus]" :visible.sync="dialogFormVisible" width="37%">
+    <el-dialog :title="textMap[dialogStatus]" v-model="dialogFormVisible" width="37%">
       <el-form ref="dataForm" :rules="rules" :model="temp" label-position="right" label-width="auto"
         style="width: 90%; margin-left: 20px;">
         <el-form-item prop="module">
-          <span slot="label">
+          <template #label>
             <span class="span-box">
               <span>监控类型</span>
               <el-tooltip style="diaplay:inline" effect="dark"
                 content="该字段必须和Blackbox配置中的module名称保持一致，如：http_2xx，http_post_2xx，tcp_connect 等。" placement="top">
-                <i class="el-icon-info" />
+                <el-icon>
+                  <InfoFilled />
+                </el-icon>
               </el-tooltip>
             </span>
-          </span>
+          </template>
           <el-autocomplete v-model="temp.module" :fetch-suggestions="Sugg_module" placeholder="优先选择，填写可新增" clearable
             class="filter-item" />
         </el-form-item>
@@ -137,29 +138,33 @@
           <font size="3px" color="#ff0000">以上5个字段组合后需唯一，重复会覆盖已有监控项!</font>
         </el-form-item>
         <el-form-item prop="instance">
-          <span slot="label">
+          <template #label>
             <span class="span-box">
               <span>URL</span>
               <el-tooltip style="diaplay:inline" effect="dark"
                 content="TCP类检查格式为：IP:端口 ，HTTP类检查格式为完整的URL，必须以http(s)://开头，ICMP检查仅填IP或域名。" placement="top">
-                <i class="el-icon-info" />
+                <el-icon>
+                  <InfoFilled />
+                </el-icon>
               </el-tooltip>
             </span>
-          </span>
+          </template>
           <el-input v-model="temp.instance" placeholder="一次仅添加一个URL，批量添加可使用导入" clearable class="filter-item" />
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button v-if="dialogStatus === 'create'" type="primary" @click="createAndNew">
-          确认并新增
-        </el-button>
-        <el-button @click="dialogFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="dialogStatus === 'create' ? createData() : updateData()">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button v-if="dialogStatus === 'create'" type="primary" @click="createAndNew">
+            确认并新增
+          </el-button>
+          <el-button @click="dialogFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="dialogStatus === 'create' ? createData() : updateData()">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
 
   </div>
@@ -193,6 +198,13 @@ export default {
       }
     }
     return {
+      Warning,
+      Refresh,
+      Edit,
+      Download,
+      Upload,
+      Delete,
+      Search,
       myHeaders: { Authorization: this.$store.getters.token },
       all_list: [],
       pall_list: [],
@@ -250,6 +262,13 @@ export default {
   },
 
   computed: {
+    filteredList() {
+      if (!this.iname) return this.all_list
+      const keyword = this.iname.toLowerCase()
+      return this.all_list.filter(data =>
+        data.name.toLowerCase().includes(keyword) ||
+        data.instance.toLowerCase().includes(keyword))
+    },
     cmodule() {
       return this.listQuery.module
     },
@@ -480,7 +499,7 @@ export default {
             message: response.data,
             type: 'success'
           })
-          this.$delete(this.all_list, this.all_list.indexOf(row))
+          this.all_list.splice(this.all_list.indexOf(row), 1)
         })
       }).catch(() => {
         this.$message({
@@ -502,7 +521,7 @@ export default {
               type: 'success'
             })
           })
-          this.$delete(this.all_list, this.all_list.indexOf(this.multipleSelection[i]))
+          this.all_list.splice(this.all_list.indexOf(this.multipleSelection[i]), 1)
         }
       }).catch(() => {
         this.$message({

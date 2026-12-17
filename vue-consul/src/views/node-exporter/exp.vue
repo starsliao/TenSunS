@@ -8,13 +8,13 @@
       <el-option v-for="item in account_list" :key="item" :label="item" :value="item" />
     </el-select>
     <el-tooltip effect="light" content="查询所有" placement="top">
-      <el-button class="filter-item" style="margin-left: 10px;" type="success" icon="el-icon-magic-stick" circle @click="resetData" />
+      <el-button class="filter-item" style="margin-left: 10px;" type="success" :icon="MagicStick" circle @click="resetData" />
     </el-tooltip>
-    <el-button class="filter-item" type="primary" icon="el-icon-edit" @click="handleCreate">配置余额与到期通知</el-button>
+    <el-button class="filter-item" type="primary" :icon="Edit" @click="handleCreate">配置余额与到期通知</el-button>
     <el-tooltip effect="light" content="根据菜单选择查询对应账户余额，菜单为空时，查询所有账户。" placement="top">
-      <el-button class="filter-item" type="warning" icon="el-icon-data-line" @click="handleamount">查看余额</el-button>
+      <el-button class="filter-item" type="warning" :icon="DataLine" @click="handleamount">查看余额</el-button>
     </el-tooltip>
-    <el-dialog title="配置余额与到期通知" :visible.sync="dialogFormVisible" width="45%">
+    <el-dialog title="配置余额与到期通知" v-model="dialogFormVisible" width="45%">
       <el-form ref="dataForm" :model="exp_config" label-position="right" label-width="auto" style="width: 90%; margin-left: 20px;">
         <el-form-item label="采集开关">
           <el-switch v-model="exp_config.switch" /><br>
@@ -25,22 +25,22 @@
         </el-form-item>
         <el-form-item v-if="exp_config.switch" label="采集间隔">
           <el-input v-model="exp_config.notify_interval" style="width: 220px;" type="number">
-            <template slot="append">小时</template>
+            <template #append>小时</template>
           </el-input>
         </el-form-item>
         <el-form-item v-if="exp_config.switch" label="自动采集">
           <el-input v-model="exp_config.collect_days" style="width: 220px;" type="number">
-            <template slot="append">天内到期的资源</template>
+            <template #append>天内到期的资源</template>
           </el-input>
         </el-form-item>
         <el-form-item v-if="exp_config.switch" label="自动通知">
           <el-input v-model="exp_config.notify_days" style="width: 220px;" type="number">
-            <template slot="append">天内到期的资源</template>
+            <template #append>天内到期的资源</template>
           </el-input>
         </el-form-item>
         <el-form-item v-if="exp_config.switch" label="余额低于">
           <el-input v-model="exp_config.notify_amount" style="width: 220px;" type="number">
-            <template slot="append">元自动通知</template>
+            <template #append>元自动通知</template>
           </el-input>
         </el-form-item>
         <el-form-item v-if="exp_config.switch" label="钉钉通知">
@@ -62,14 +62,16 @@
           <el-input v-model="exp_config.feishuwh" type="textarea" autosize /><font size="3px" color="#ff0000">机器人安全设置的自定义关键词请设置为：<strong>资源告警</strong></font>
         </el-form-item>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="dialogFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="createData">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="dialogFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="createData">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
     <el-table v-loading="listLoading" :data="exp_list" :default-sort="{ prop: 'EndTime', order: 'ascending' }" border fit highlight-current-row style="width: 100%;">
       <el-table-column type="index" align="center" />
@@ -82,12 +84,12 @@
       <el-table-column prop="id" label="实例ID" sortable align="center" show-overflow-tooltip />
       <el-table-column prop="EndTime" label="到期日" sortable align="center" width="100" />
       <el-table-column label="通知" align="center" width="60" class-name="small-padding fixed-width">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <el-switch v-model="row.isnotify" active-color="#13ce66" @change="fetchNotify(row.vendor, row.account, row.notify_id, row.isnotify)" />
         </template>
       </el-table-column>
     </el-table>
-    <el-dialog title="查询余额(非实时，根据采集间隔更新，可在配置余额页面，点击确认手动更新。)" :visible.sync="amountFormVisible" width="60%">
+    <el-dialog title="查询余额(非实时，根据采集间隔更新，可在配置余额页面，点击确认手动更新。)" v-model="amountFormVisible" width="60%">
       <el-table v-loading="listLoading" :data="amount_list" height="540" :default-sort="{ prop: 'amount', order: 'ascending' }" border fit highlight-current-row style="width: 100%;">
         <el-table-column prop="vendor" label="云厂商" sortable align="center" />
         <el-table-column prop="account" label="账户" sortable align="center" />
@@ -100,9 +102,13 @@
 
 <script>
 import { getExpList, getExpConfig, postExpJob, postExpIsnotify } from '@/api/exp'
+import { Edit, MagicStick, DataLine } from '@element-plus/icons-vue'
 export default {
   data() {
     return {
+      Edit,
+      MagicStick,
+      DataLine,
       listLoading: false,
       dialogFormVisible: false,
       query: { vendor: '', account: '' },

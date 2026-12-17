@@ -11,13 +11,18 @@ export { useUserStore } from './modules/user'
 // Vuex 风格的命名空间与 pinia store 的对应关系：'app/toggleSideBar' -> useAppStore().toggleSideBar()
 const STORES = { app: useAppStore, settings: useSettingsStore, user: useUserStore }
 
+// 把 'app/toggleSideBar' 解析成对应的 store 实例与 action 名。
+// 统一返回对象：找不到时返回 { error }，由调用方决定如何处理，避免返回类型不一致。
 function resolve(type) {
   const [namespace, action] = String(type).split('/')
   const useStore = STORES[namespace]
-  if (!useStore || typeof useStore()[action] !== 'function') {
-    return Promise.reject(new Error(`未知的 store action: ${type}`))
+  if (!useStore) {
+    return { error: new Error(`未知的 store action: ${type}`) }
   }
   const store = useStore()
+  if (typeof store[action] !== 'function') {
+    return { error: new Error(`未知的 store action: ${type}`) }
+  }
   return { store, action }
 }
 
@@ -43,9 +48,15 @@ function createStoreProxy() {
         name: user.name
       }
     },
+    // 与 Vuex 一致：dispatch 总是返回 Promise，未知的 action 返回被拒绝的 Promise
     dispatch(type, payload) {
-      const { store, action } = resolve(type)
-      return Promise.resolve(store[action](payload))
+      try {
+        const { store, action, error } = resolve(type)
+        if (error) return Promise.reject(error)
+        return Promise.resolve(store[action](payload))
+      } catch (e) {
+        return Promise.reject(e)
+      }
     },
     commit(type, payload) {
       // 迁移前的 Vuex mutation 已并入 pinia 的 action，commit 与 dispatch 等价

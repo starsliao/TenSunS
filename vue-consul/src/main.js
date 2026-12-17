@@ -14,6 +14,7 @@ import router from './router'
 import { $store } from './store'
 
 import installIcons from '@/icons' // svg + Element Plus 图标
+import 'highlight.js/styles/xt256.css' // 代码高亮主题（highlight.js 本体由指令按需加载）
 import './permission' // 路由权限控制
 import clipboard from '@/directive/clipboard'
 import highlight from '@/directive/highlight'

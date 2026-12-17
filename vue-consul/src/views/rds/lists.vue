@@ -5,12 +5,12 @@
     </el-select>
     <el-checkbox v-model="checked" style="margin-left: 10px;" label="仅显示修改过的" border @change="cstRdsList(jobrds_name,checked)" />
     <el-tooltip effect="light" content="刷新当前RDS列表" placement="top">
-      <el-button class="filter-item" style="margin-left: 10px;" type="primary" icon="el-icon-refresh" circle @click="fetchEcs(jobrds_name)" />
+      <el-button class="filter-item" style="margin-left: 10px;" type="primary" :icon="Refresh" circle @click="fetchEcs(jobrds_name)" />
     </el-tooltip>
     <div style="float: right;margin-left: 10px;">
-      <el-input v-model="iname" prefix-icon="el-icon-search" placeholder="请输入名称、实例或实例ID进行筛选" clearable style="width: 300px" class="filter-item" />
+      <el-input v-model="iname" :prefix-icon="Search" placeholder="请输入名称、实例或实例ID进行筛选" clearable style="width: 300px" class="filter-item" />
     </div>
-    <el-dialog title="自定义实例信息" :visible.sync="dialogFormVisible" width="45%">
+    <el-dialog title="自定义实例信息" v-model="dialogFormVisible" width="45%">
       <el-form ref="dataForm" :model="cst_rds" label-position="right" label-width="auto" style="width: 90%; margin-left: 20px;">
         <el-form-item label="自定义端口">
           <el-switch v-model="cst_rds.portswitch" />
@@ -26,19 +26,21 @@
         </el-form-item>
         <font size="3px" color="#ff0000">如需恢复同步该实例的IP端口信息，请关闭开启的自定义选项后，再同步一次所属数据源。</font>
       </el-form>
-      <div slot="footer" class="dialog-footer">
-        <el-button @click="dialogFormVisible = false">
-          取消
-        </el-button>
-        <el-button type="primary" @click="createData">
-          确认
-        </el-button>
-      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="dialogFormVisible = false">
+            取消
+          </el-button>
+          <el-button type="primary" @click="createData">
+            确认
+          </el-button>
+        </div>
+      </template>
     </el-dialog>
 
     <el-table
       v-loading="listLoading"
-      :data="rds_list.filter(data => !iname || (data.name.toLowerCase().includes(iname.toLowerCase()) || data.instance.toLowerCase().includes(iname.toLowerCase()) || data.iid.toLowerCase().includes(iname.toLowerCase())))"
+      :data="filteredList"
       :default-sort="{ prop: 'exp', order: 'ascending' }"
       border
       fit
@@ -49,11 +51,13 @@
       <el-table-column prop="group" label="分组" sortable align="center" width="150" show-overflow-tooltip />
       <el-table-column prop="name" label="名称" sortable align="center" width="220" show-overflow-tooltip />
       <el-table-column prop="instance" label="实例" sortable align="center" width="180">
-        <template slot-scope="{row}">
+        <template #default="{row}">
           <span style="font-weight:bold">{{ row.instance }} </span>
           <el-tooltip style="diaplay:inline" effect="dark" placement="top">
-            <div slot="content"> 域名：{{ row.domain }}</div>
-            <i class="el-icon-info" />
+            <template #content>
+              <div> 域名：{{ row.domain }}</div>
+            </template>
+            <el-icon><InfoFilled /></el-icon>
           </el-tooltip>
         </template>
       </el-table-column>
@@ -64,8 +68,8 @@
       <el-table-column prop="exp" label="到期日" sortable align="center" width="120" />
       <el-table-column prop="iid" label="实例ID" sortable align="center" />
       <el-table-column label="操作" align="center" width="120" class-name="small-padding fixed-width">
-        <template slot-scope="{row}">
-          <el-button type="primary" size="mini" @click="handleUpdate(row.iid)">
+        <template #default="{row}">
+          <el-button type="primary" size="small" @click="handleUpdate(row.iid)">
             自定义实例
           </el-button>
         </template>
@@ -76,9 +80,12 @@
 
 <script>
 import { getResList, getJobRds, postCstRds, getCstRdsConfig, getCstRdsList } from '@/api/rds'
+import { Refresh, Search } from '@element-plus/icons-vue'
 export default {
   data() {
     return {
+      Refresh,
+      Search,
       listLoading: false,
       dialogFormVisible: false,
       checked: false,
@@ -87,6 +94,16 @@ export default {
       jobrds_list: [],
       rds_list: [],
       cst_rds: { iid: '', portswitch: false, ipswitch: false, port: '', ip: '' }
+    }
+  },
+  computed: {
+    filteredList() {
+      const keyword = (this.iname || '').toLowerCase()
+      if (!keyword) return this.rds_list
+      return this.rds_list.filter(data =>
+        data.name.toLowerCase().includes(keyword) ||
+        data.instance.toLowerCase().includes(keyword) ||
+        data.iid.toLowerCase().includes(keyword))
     }
   },
   created() {

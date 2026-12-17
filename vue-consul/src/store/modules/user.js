@@ -1,7 +1,14 @@
 import { defineStore } from 'pinia'
 import { login, logout, getInfo } from '@/api/user-ops'
 import { getToken, setToken, removeToken } from '@/utils/auth'
-import { resetRouter } from '@/router'
+
+// 注意：这里不能在模块顶层 import '@/router'。
+// router -> layout -> Navbar -> @/store -> 本模块，顶层互相引用会形成循环依赖；
+// resetRouter 只在退出登录时用到，改为调用时再获取。
+async function resetRouterAsync() {
+  const { resetRouter } = await import('@/router')
+  resetRouter()
+}
 
 const getDefaultState = () => ({
   token: getToken(),
@@ -40,9 +47,9 @@ export const useUserStore = defineStore('user', {
 
     // 退出登录
     logout() {
-      return logout().then(() => {
+      return logout().then(async() => {
         removeToken()
-        resetRouter()
+        await resetRouterAsync()
         this.$reset()
       })
     },

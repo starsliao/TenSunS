@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest'
 import { validUsername, isExternal } from '@/utils/validate.js'
 
 describe('Utils:validate', () => {

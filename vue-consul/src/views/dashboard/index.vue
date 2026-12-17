@@ -80,31 +80,31 @@
           <p>🚀新增基于docker/K8S的一键部署脚本,Consul独立部署脚本,安装脚本统一放置install目录</p>
           <p>💠新增架构图,便于使用者了解TenSunS整体架构</p>
           <p>🎉新增使用登记,分享您的使用经验与实践</p>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off" circle />支持阿里/华为/腾讯云采集ECS外网IP功能</p>
-          <p><el-button type="success" size="mini" icon="el-icon-star-off" circle />支持华为云ECS采集到期日指标</p>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off" circle />优化云ECS资源推送到JumpServer3.x资产管理</p>
-          <p><el-button type="info" size="mini" icon="el-icon-star-off" circle />优化自建资源/站点监控查询分页</p>
+          <p><el-button type="primary" size="small" :icon="Star" circle />支持阿里/华为/腾讯云采集ECS外网IP功能</p>
+          <p><el-button type="success" size="small" :icon="Star" circle />支持华为云ECS采集到期日指标</p>
+          <p><el-button type="warning" size="small" :icon="Star" circle />优化云ECS资源推送到JumpServer3.x资产管理</p>
+          <p><el-button type="info" size="small" :icon="Star" circle />优化自建资源/站点监控查询分页</p>
         </el-card>
       </el-timeline-item>
       <el-timeline-item timestamp="2023/07/26" placement="top">
         <el-card>
           <h4>v0.12.8</h4>
-          <p><el-button type="success" size="mini" icon="el-icon-star-off" circle />支持了最新版的Consul，更新了Consul的部署文档。</p>
+          <p><el-button type="success" size="small" :icon="Star" circle />支持了最新版的Consul，更新了Consul的部署文档。</p>
         </el-card>
       </el-timeline-item>
       <el-timeline-item timestamp="2023/07/24" placement="top">
         <el-card>
           <h4>v0.12.7</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off"
+          <p><el-button type="primary" size="small" :icon="Star"
               circle />兼容JumpServer3.x，支持同步ECS到JumpServer3.x资产管理。</p>
         </el-card>
       </el-timeline-item>
       <el-timeline-item timestamp="2022/12/12" placement="top">
         <el-card>
           <h4>v0.12.0</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off"
+          <p><el-button type="primary" size="small" :icon="Star"
               circle />修复：自建ECS/RDS/Redis：增加同SID(前5个字段相同)的实例导致，之前增加的同SID实例被替换掉的问题。</p>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off"
+          <p><el-button type="primary" size="small" :icon="Star"
               circle />修复：站点与接口监控、自建ECS/RDS/Redis：实例字段中有特殊字符会无法删除的问题。</p>
           <p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<strong>以上2个改动可能会引起上述菜单功能兼容性问题：如果出现更新或删除自定义实例失败，请执行以下操作：</strong>
           </p>
@@ -113,7 +113,7 @@
             <li>进入<strong>Consul管理-实例管理</strong>菜单，选择相应的服务组，全选删除所有的实例。</li>
             <li>再返回相应的实例管理页面，重新执行导入操作。</li>
           </ul>
-          <p><el-button type="success" size="mini" icon="el-icon-star-off" circle />优化：<el-link :underline="false"
+          <p><el-button type="success" size="small" :icon="Star" circle />优化：<el-link :underline="false"
               type="primary" href="https://grafana.com/grafana/dashboards/17320-1-mysqld-exporter-dashboard/"
               target="_blank">Mysqld Exporter Grafana
               Dashboard</el-link>，兼容自建MySQL与云RDS，都能正常展示CPU、内存、磁盘等部分Mysqld_Exporter不提供的指标：</p>
@@ -121,25 +121,25 @@
             <li>自建Mysql：从node-exporter中获取以上信息，通过instance的IP部分进行关联。</li>
             <li>云DRS：从TenSunS-MySQL中获取，会根据实例ID进行关联。(数据来自云监控，从TenSunS的Prometheus配置生成菜单中可生成配置。)</li>
           </ul>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off" circle />优化：开启前端资源gzip压缩！</p>
+          <p><el-button type="warning" size="small" :icon="Star" circle />优化：开启前端资源gzip压缩！</p>
         </el-card>
       </el-timeline-item>
       <el-timeline-item timestamp="2022/11/28" placement="top">
         <el-card>
           <h4>v0.11.1</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off" circle />新增：Redis Exporter Grafana
+          <p><el-button type="primary" size="small" :icon="Star" circle />新增：Redis Exporter Grafana
             Dashboard，基于官方版本汉化，增加总览页，优化重要指标展示。</p>
         </el-card>
       </el-timeline-item>
       <el-timeline-item timestamp="2022/11/25" placement="top">
         <el-card>
           <h4>v0.11.0</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off"
+          <p><el-button type="primary" size="small" :icon="Star"
               circle />新增：Redis监控接入：支持同步华为/阿里/腾讯云的Redis信息到Consul并接入Prometheus监控！(支持自定义IP端口)(已有账户可在<strong>接入云厂商-编辑云资源</strong>窗口增加REDIS接入即可。)
           </p>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off"
+          <p><el-button type="warning" size="small" :icon="Star"
               circle />新增：自建Redis管理界面，支持增删改查、批量导入导出，自动同步到Consul并接入到Prometheus监控！</p>
-          <p><el-button type="success" size="mini" icon="el-icon-star-off"
+          <p><el-button type="success" size="small" :icon="Star"
               circle />新增：由于Redis_Exporter无法监控到云REDIS的CPU、内存等信息的使用情况，<strong>所以TenSunS开发了Exporter功能，配置到Prometheus即可直接从云厂商采集到这些指标！</strong>【直接在Prometheus配置菜单即可生成配置。】
           </p>
           <p>新增：从Consul同步RDS到Prometheus的配置生成界面，可生成Prometheus的配置。</p>
@@ -150,7 +150,7 @@
       <el-timeline-item timestamp="2022/11/18" placement="top">
         <el-card>
           <h4>v0.10.2</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off" circle />新增：ECS同步支持设置优先使用公网IP(仅阿里云)。</p>
+          <p><el-button type="primary" size="small" :icon="Star" circle />新增：ECS同步支持设置优先使用公网IP(仅阿里云)。</p>
           <p>优化：LDAP登录支持设置用户白名单。</p>
           <p>修复：编辑云资源修改时间间隔不生效。</p>
           <p>优化：mysql告警规则增加输出实例信息。</p>
@@ -159,7 +159,7 @@
       <el-timeline-item timestamp="2022/11/16" placement="top">
         <el-card>
           <h4>v0.10.0</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off" circle />新增LDAP登录支持，感谢<el-link
+          <p><el-button type="primary" size="small" :icon="Star" circle />新增LDAP登录支持，感谢<el-link
               :underline="false" type="primary" href="https://github.com/dbdocker"
               target="_blank">@dbdocker</el-link>贡献代码！</p>
           <p>修复RDS资源使用率采集bug。</p>
@@ -170,11 +170,11 @@
       <el-timeline-item timestamp="2022/11/13" placement="top">
         <el-card>
           <h4>v0.9.6</h4>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off"
+          <p><el-button type="warning" size="small" :icon="Star"
               circle />新增自建Mysql管理界面，支持增删改查、批量导入导出，自动同步到Consul，接入到Prometheus监控！</p>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off"
+          <p><el-button type="primary" size="small" :icon="Star"
               circle />增加RDS云数据库监控接入：支持同步华为云、阿里云、腾讯云的RDS信息到Consul并接入到Prometheus监控！</p>
-          <p><el-button type="success" size="mini" icon="el-icon-star-off"
+          <p><el-button type="success" size="small" :icon="Star"
               circle />由于Mysqld_Exporter无法监控到云数据库的CPU、内存、磁盘的使用情况，<strong>所以TenSunS开发了Exporter功能，配置到Prometheus即可直接从云厂商采集到这些指标！</strong>【直接在Prometheus配置菜单即可生成配置。】
           </p>
           <p>优化了MySQL的Grafana监控看板，兼容云Mysql和自建MySQL。</p>
@@ -184,10 +184,10 @@
       <el-timeline-item timestamp="2022/11/03" placement="top">
         <el-card>
           <h4>v0.9.2</h4>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off" circle />镜像存储更换到华为云，请查看仓库根目录下的<el-link
+          <p><el-button type="warning" size="small" :icon="Star" circle />镜像存储更换到华为云，请查看仓库根目录下的<el-link
               href="https://github.com/starsliao/TenSunS/blob/main/docker-compose.yml"
               target="_blank">docker-compose.yml</el-link>，更新您的镜像地址。</p>
-          <p><el-button type="success" size="mini" icon="el-icon-star-off"
+          <p><el-button type="success" size="small" :icon="Star"
               circle />增加RDS云数据库监控接入：支持同步华为云、阿里云、腾讯云的RDS信息到Consul并接入到Prometheus监控！</p>
           <p>更新了阿里云、华为云、腾讯云的SDK。</p>
           <p>优化了菜单展示，资源分类更加直观。</p>
@@ -201,7 +201,7 @@
       <el-timeline-item timestamp="2022/7/26" placement="top">
         <el-card>
           <h4>v0.8.1</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off" circle />新增自动同步云资产到JumpServer的功能！</p>
+          <p><el-button type="primary" size="small" :icon="Star" circle />新增自动同步云资产到JumpServer的功能！</p>
           <p>当您在云厂商界面新增、删除、修改ECS后，都会及时的自动同步到JumpServer中。</p>
           <p>并且在JumpServer各资产的备注中会记录ID等资产信息，方便查询筛选登录。</p>
           <p>同步页面提供了云账号ECS资产整体的系统、资源、状态信息。</p>
@@ -213,7 +213,7 @@
       <el-timeline-item timestamp="2022/7/3" placement="top">
         <el-card>
           <h4>v0.7.0</h4>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off" circle />新增阿里云、华为云、腾讯云账户余额和资源到期前通知！</p>
+          <p><el-button type="warning" size="small" :icon="Star" circle />新增阿里云、华为云、腾讯云账户余额和资源到期前通知！</p>
           <p>可自定义到期前时长与通知余额。</p>
           <p>支持钉钉、企业微信、飞书通知。</p>
         </el-card>
@@ -221,7 +221,7 @@
       <el-timeline-item timestamp="2022/6/23" placement="top">
         <el-card>
           <h4>v0.6.5</h4>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off" circle /> 云主机同步支持自定义IP端口功能，可在【云主机列表】菜单操作。</p>
+          <p><el-button type="warning" size="small" :icon="Star" circle /> 云主机同步支持自定义IP端口功能，可在【云主机列表】菜单操作。</p>
           <p>修复了WEB页面批量导入自建主机与站点功能的BUG。</p>
           <p>优化了实例管理、云主机列表页的展示效果和支持搜索。</p>
         </el-card>
@@ -253,7 +253,7 @@
       <el-timeline-item timestamp="2022/6/13" placement="top">
         <el-card>
           <h4>v0.6.0</h4>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off" circle /> 新增高危漏洞采集与实时通知功能。</p>
+          <p><el-button type="primary" size="small" :icon="Star" circle /> 新增高危漏洞采集与实时通知功能。</p>
           <p>功能开启即可采集最新30个漏洞列表。</p>
           <p>每小时采集一次，发现新漏洞立即推送到群机器人。</p>
           <p>支持企业微信与钉钉群机器人通知。</p>
@@ -271,7 +271,7 @@
       <el-timeline-item timestamp="2022/5/8" placement="top">
         <el-card>
           <h4>v0.5.1</h4>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off" circle /> Node
+          <p><el-button type="warning" size="small" :icon="Star" circle /> Node
             主机监控可以方便在页面上管理自建主机了，增加后记得重新生成Prometheus配置，复选上selfnode_exporter。</p>
           <p>优化了导入脚本，并且支持了自建主机的批量导入。</p>
           <p>云主机同步增加了部分国外的区域。</p>
@@ -281,22 +281,22 @@
       <el-timeline-item timestamp="2022/4/7" placement="top">
         <el-card>
           <h4>v0.5.0</h4>
-          <p><el-button type="success" size="mini" icon="el-icon-star-off" circle />
+          <p><el-button type="success" size="small" :icon="Star" circle />
             增加ECS云主机监控：支持自动同步阿里、腾讯、华为云的ECS、分组信息到Consul并接入到Prometheus监控！并更新了对应的Grafana看板。</p>
           <p>增加了从Consul同步ECS，站点信息到Prometheus的配置生成界面，可生成Prometheus的配置。</p>
           <p>增加了Blackbox的配置信息与Prometheus告警规则信息生成页面。</p>
           <p>优化了Blackbox接入Prometheus的配置，只需配置1个job即可接入所有类型的站点监控，并更新了对应的Grafana看板。(使用旧版本配置的请参考新文档配置)</p>
-          <p><el-button type="primary" size="mini" icon="el-icon-star-off" circle />
+          <p><el-button type="primary" size="small" :icon="Star" circle />
             更新了站点监控的grafana看板，增加了URL筛选，查询关联所有图表，并支持展示单job的配置方式。</p>
-          <p><el-button type="warning" size="mini" icon="el-icon-star-off" circle />
+          <p><el-button type="warning" size="small" :icon="Star" circle />
             更新了主机监控的grafana看板，可匹配自动同步方式采集ECS信息字段的展示， 优化了大量图表，使用新版表格重建，新增健康评分概念，并新增了整体资源消耗信息的一些图表。</p>
           <p>修正了一个修改Consul实例健康检查不能生效的bug。</p>
           <p>优化了多个展示信息的说明，与帮助文档的描述，以及增加了鸣谢信息。</p>
           <p>更新了登录界面。</p>
-          <p><el-button type="primary" plain size="small" icon="el-icon-s-promotion" circle /> <el-link type="primary"
+          <p><el-button type="primary" plain size="small" :icon="Promotion" circle /> <el-link type="primary"
               href="https://github.com/starsliao/TenSunS/blob/main/docs/ECS%E4%B8%BB%E6%9C%BA%E7%9B%91%E6%8E%A7.md"
               target="_blank">应用场景1：如何优雅的基于Consul自动同步ECS主机监控</el-link></p>
-          <p><el-button type="primary" plain size="small" icon="el-icon-s-promotion" circle /> <el-link type="primary"
+          <p><el-button type="primary" plain size="small" :icon="Promotion" circle /> <el-link type="primary"
               href="https://github.com/starsliao/TenSunS/blob/main/docs/blackbox%E7%AB%99%E7%82%B9%E7%9B%91%E6%8E%A7.md"
               target="_blank">应用场景2：如何优雅的使用Consul管理Blackbox站点监控</el-link></p>
         </el-card>
@@ -355,10 +355,14 @@
 </template>
 
 <script>
-import { mapGetters } from 'vuex'
+import { Star, Promotion } from '@element-plus/icons-vue'
+import { mapGetters } from '@/store'
 
 export default {
   name: 'Dashboard',
+  data() {
+    return { Star, Promotion }
+  },
   computed: {
     ...mapGetters([
       'name'
