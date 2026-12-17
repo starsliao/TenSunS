@@ -17,22 +17,63 @@ def init():
     Scheduler = APScheduler()
     return Scheduler
 
+# 本进程的调度器是否真正在运行。
+# 每个进程都会调用 init() 创建 Scheduler 对象（它本身不连接任何服务，没有副作用），
+# 但只有拿到文件锁的那个进程才会 start()（见 wsgi.py）。
+# 调度器没有运行的进程里，任务的新增/修改/删除/手动运行都不会生效——它们操作的是
+# 本进程里一个没有运行的调度器——所以这些操作要明确拒绝，而不是返回「成功」却没有效果。
+scheduler_running = False
+
+def mark_scheduler_running():
+    global scheduler_running
+    scheduler_running = True
+
+SCHEDULER_NOT_RUNNING_MSG = (
+    '本进程没有运行定时任务，无法执行该操作。'
+    'TenSunS 的定时任务运行在单个进程内，只支持单 worker 部署：'
+    '请把 gunicorn 的 -w 参数设为 1，或把副本数缩到 1，然后重试。'
+)
+
+class SchedulerNotRunning(Exception):
+    """本进程没有运行定时任务（被配置成了多 worker 或多副本）。
+
+    这个异常是在 flask-restful 的 Resource 方法里抛出的，flask-restful 不会把它交给
+    Flask 的 @app.errorhandler，而是直接返回 500。它有一个约定：如果异常对象带 data 属性，
+    就用 data 作为响应内容。所以这里直接在异常上给出接口统一的错误格式
+    （{'code': 50000, 'data': '提示文字'}，前端会显示 data 里的文字）。
+    """
+    def __init__(self, message=SCHEDULER_NOT_RUNNING_MSG):
+        super().__init__(message)
+        self.data = {'code': 50000, 'data': message}
+
+def _require_scheduler():
+    if not scheduler_running:
+        raise SchedulerNotRunning(SCHEDULER_NOT_RUNNING_MSG)
+
 def deljob(jobid):
+    _require_scheduler()
     Scheduler.remove_job(jobid)
 
 def modjob_interval(jobid,job_interval):
+    _require_scheduler()
     Scheduler.modify_job(jobid,trigger='interval',minutes=job_interval)
 
 def modjob_args(jobid,args):
+    _require_scheduler()
     Scheduler.modify_job(jobid,args=args)
 
 def addjob(job_id,job_func,job_args,job_interval):
+    _require_scheduler()
     Scheduler.add_job(id=job_id, func=job_func, misfire_grace_time=100, args=job_args, trigger='interval',
                       minutes=job_interval, replace_existing=True)
 def runjob(jobid):
+    _require_scheduler()
     Scheduler.run_job(jobid)
 
 def getjob(jobid):
+    """返回任务对象；本进程的调度器没有运行时返回 None（调用方据此显示「无」）。"""
+    if not scheduler_running:
+        return None
     return Scheduler.get_job(jobid)
 
 class Jobs(Resource):
@@ -44,7 +85,12 @@ class Jobs(Resource):
             query_dict['vendor'] = {v : k for k, v in vendors.items()}[query_dict['vendor']]
         query_set = set({k:v for k,v in query_dict.items() if v != ''}.items())
         job_list = list(consul_kv.get_kv_dict(f'ConsulManager/jobs').values())
-        job_run_dict = {job.id:job.next_run_time.strftime("%m.%d/%H:%M") for job in Scheduler.get_jobs()}
+        # 任务清单来自 Consul；「下次运行时间」取自本进程的调度器。
+        # 调度器没有运行（多 worker 部署）、或某个任务尚未注册进调度器时，这一项显示为「无」
+        if scheduler_running:
+            job_run_dict = {job.id:job.next_run_time.strftime("%m.%d/%H:%M") for job in Scheduler.get_jobs()}
+        else:
+            job_run_dict = {}
         job_count_dict = consul_kv.get_kv_dict('ConsulManager/record/jobs')
         jobs = []
         for i in job_list:
@@ -66,7 +112,7 @@ class Jobs(Resource):
                 runtime = '无'
                 on,off = 0,0
             jobs.append({'region':regions[vendor][region],'vendor':vendors[vendor],'account':account,'itype':itype,
-                         'interval':interval,'jobid':i['id'],'nextime':job_run_dict[i['id']],'on':on,'off':off,
+                         'interval':interval,'jobid':i['id'],'nextime':job_run_dict.get(i['id'],'无'),'on':on,'off':off,
                          'count':count, 'runtime':runtime})
         vendor_list = sorted(list(set([i['vendor'] for i in jobs])))
         account_list = sorted(list(set([i['account'] for i in jobs])))
@@ -74,6 +120,7 @@ class Jobs(Resource):
         return {'code': 20000,'all_jobs':jobs,'vendor_list':vendor_list,'account_list':account_list,'itype_list':itype_list}
 
     def post(self):
+        _require_scheduler()
         args = parser.parse_args()
         job_dict = args['job_dict']
         job_status = job_dict['dialogStatus']
@@ -147,6 +194,7 @@ class Jobs(Resource):
             return {'code': record_dict['status'], 'data': f"{record_dict['update']}：{record_dict['msg']}"}
 
     def delete(self):
+        _require_scheduler()
         args = parser.parse_args()
         job_id = args['job_id']
         Scheduler.remove_job(job_id)

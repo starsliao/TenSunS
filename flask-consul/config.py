@@ -8,13 +8,25 @@ def _env(name, default=''):
     return value if value else default
 
 
+def _env_url(name, default=''):
+    """读取一个地址形式的环境变量，并做归一化：去掉首尾空白与末尾的斜杠。
+
+    Consul 的 HTTP API 地址在代码里是以 f'{consul_url}/kv/...' 的方式拼接的。
+    如果地址末尾带着斜杠（例如 http://consul:8500/v1/），会拼出 //v1//kv/ 这样的路径，
+    Consul 会用 301 重定向到规范路径，而 PUT / DELETE 请求被重定向时会被改成 GET，
+    结果是写入「看起来成功」却没有真正保存。所以在读取时就把末尾的斜杠去掉。
+    """
+    return _env(name, default).strip().rstrip('/')
+
+
 # ── 必填配置（以下三项没有默认值，未配置时程序启动会失败并给出提示）──────────────
 # 出于安全考虑，这里不再内置任何默认的 token / 地址 / 密码，请通过环境变量设置：
 #   consul_token   Consul 的 ACL token（需要读写 KV 与注册服务的权限）
 #   consul_url     Consul 的 HTTP API 地址，必须以 /v1 结尾，例如 http://consul:8500/v1
 #   admin_passwd   登录本平台 admin 用户的密码，不能为空
 consul_token = _env('consul_token')
-consul_url = _env('consul_url')
+# 归一化后的地址（去空白、去末尾斜杠），后面校验与实际使用的都是这个值
+consul_url = _env_url('consul_url')
 admin_passwd = _env('admin_passwd')
 
 # ── 可选配置 ──────────────────────────────────────────────────────────────────
@@ -38,13 +50,22 @@ audit_log = _env('audit_log', 'true').lower() in ('1', 'true', 'yes', 'on')
 scheduler_lock_file = _env('scheduler_lock_file', '/tmp/tensuns_scheduler.lock')
 
 
-def _positive_seconds(name, default, minimum=0):
-    """读取以秒为单位的非负配置；非法值回退到默认值。"""
+def _positive_seconds(name, default, minimum=0, maximum=86400):
+    """读取以秒为单位的配置，限制在 (0, maximum] 内；0 表示关闭，非法值回退到默认值。
+
+    必须排除 inf / nan 并设置上限：缓存时间如果是 inf，缓存就永不过期——
+    - 指标接口返回的数据带有云厂商的时间戳，Prometheus 会丢弃过旧的样本，缓存太久等于接口白跑；
+    - Consul 读取缓存依赖「写入后失效」，但别的进程或副本的写入不会让本进程的缓存失效。
+    """
     try:
         value = float(_env(name, str(default)) or default)
     except ValueError:
         return default
-    return value if value >= minimum else default
+    if value != value or value in (float('inf'), float('-inf')):  # NaN 或 ±inf
+        return default
+    if value < minimum:
+        return default
+    return min(value, maximum)
 
 
 # Consul KV 读取缓存的过期时间（秒）。
@@ -55,8 +76,8 @@ consul_kv_cache_ttl = _positive_seconds('consul_kv_cache_ttl', 5)
 # Prometheus 指标接口（/api/cloud_mysql_metrics、/api/cloud_redis_metrics）的结果缓存时间（秒）。
 # 这些接口每次被访问都会实时调用云厂商的监控 API，多个 Prometheus 或多副本重复抓取时会
 # 反复请求云 API（容易触发限流）。指标自带时间戳，Prometheus 会拒绝过旧的样本，所以不宜设得太长。
-# 设为 0 关闭缓存。
-metrics_cache_ttl = _positive_seconds('metrics_cache_ttl', 30)
+# 设为 0 关闭缓存。上限 300 秒：指标里的时间戳来自云厂商，Prometheus 会丢弃过旧的样本。
+metrics_cache_ttl = _positive_seconds('metrics_cache_ttl', 30, maximum=300)
 
 
 def _bounded_int(name, default, minimum, maximum):

@@ -49,9 +49,38 @@ class RequiredConfigTest(unittest.TestCase):
                 _, error = load({**VALID, 'consul_url': bad})
                 self.assertIn(fragment, error)
 
-    def test_trailing_slash_after_v1_is_accepted(self):
-        module, error = load({**VALID, 'consul_url': 'http://consul:8500/v1/'})
+    def test_trailing_slash_is_normalized(self):
+        """地址末尾带斜杠时，读取后就去掉。
+
+        代码里是以 f'{consul_url}/kv/...' 的方式拼接的；如果末尾留着斜杠，会拼出 //v1//kv/，
+        Consul 会用 301 重定向，而 PUT / DELETE 被重定向时会被改成 GET，写入会「看起来成功」却没有保存。
+        """
+        for raw, expected in (('http://consul:8500/v1/', 'http://consul:8500/v1'),
+                              ('http://consul:8500/v1//', 'http://consul:8500/v1'),
+                              ('http://consul:8500/v1', 'http://consul:8500/v1')):
+            with self.subTest(url=raw):
+                module, error = load({**VALID, 'consul_url': raw})
+                self.assertIsNone(error, error)
+                self.assertEqual(module['consul_url'], expected)
+
+    def test_surrounding_whitespace_is_stripped(self):
+        """粘贴地址时多带一个空格或制表符是很常见的事，不应该因此启动失败。"""
+        for raw in (' http://consul:8500/v1', 'http://consul:8500/v1 ', '\thttp://consul:8500/v1\t'):
+            with self.subTest(url=raw):
+                module, error = load({**VALID, 'consul_url': raw})
+                self.assertIsNone(error, error)
+                self.assertEqual(module['consul_url'], 'http://consul:8500/v1')
+
+    def test_token_and_password_are_not_stripped(self):
+        """token 与密码不做归一化：首尾的空白是值的一部分，悄悄去掉会让人以为是另一个凭据。"""
+        module, error = load({**VALID, 'consul_token': ' abc ', 'admin_passwd': ' pw '})
         self.assertIsNone(error)
+        self.assertEqual(module['consul_token'], ' abc ')
+        self.assertEqual(module['admin_passwd'], ' pw ')
+
+    def test_whitespace_only_url_is_rejected_as_missing(self):
+        _, error = load({**VALID, 'consul_url': '   '})
+        self.assertIn('未配置 consul_url', error)
 
     def test_https_is_accepted(self):
         _, error = load({**VALID, 'consul_url': 'https://consul.internal:8501/v1'})
@@ -138,6 +167,35 @@ class OptionalConfigTest(unittest.TestCase):
         self.assertEqual(module['metrics_cache_ttl'], 30)
         module, _ = load({**VALID, 'metrics_cache_ttl': '90.5'})
         self.assertEqual(module['metrics_cache_ttl'], 90.5)
+
+    def test_cache_ttl_never_becomes_infinite(self):
+        """缓存时间不能是无穷大，也不能大到等于永不过期。
+
+        指标接口的数据带有云厂商的时间戳，Prometheus 会丢弃过旧的样本；
+        Consul 读取缓存依赖「写入后失效」，别的进程或副本的写入不会让本进程的缓存失效。
+        """
+        for key, default in (('consul_kv_cache_ttl', 5), ('metrics_cache_ttl', 30)):
+            for raw in ('inf', '-inf', 'nan', 'Infinity', '-1'):
+                with self.subTest(key=key, value=raw):
+                    module, error = load({**VALID, key: raw})
+                    self.assertIsNone(error, error)
+                    self.assertEqual(module[key], default, f'{key}={raw!r} 应回退到默认值')
+
+    def test_metrics_cache_ttl_is_capped(self):
+        """指标缓存最长 5 分钟：再长的话返回的都是 Prometheus 会丢弃的旧样本。"""
+        for raw in ('300', '301', '600', '1e300', '99999999999'):
+            with self.subTest(value=raw):
+                module, error = load({**VALID, 'metrics_cache_ttl': raw})
+                self.assertIsNone(error, error)
+                self.assertEqual(module['metrics_cache_ttl'], 300.0)
+        module, _ = load({**VALID, 'metrics_cache_ttl': '120'})
+        self.assertEqual(module['metrics_cache_ttl'], 120.0)
+
+    def test_consul_cache_ttl_is_capped_at_one_day(self):
+        module, _ = load({**VALID, 'consul_kv_cache_ttl': '99999999999'})
+        self.assertEqual(module['consul_kv_cache_ttl'], 86400.0)
+        module, _ = load({**VALID, 'consul_kv_cache_ttl': '3600'})
+        self.assertEqual(module['consul_kv_cache_ttl'], 3600.0)
 
     def test_cloud_api_concurrency_is_bounded(self):
         """云 API 并发数：默认 8，限制在 1~32，非法值回退。"""

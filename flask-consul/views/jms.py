@@ -67,7 +67,9 @@ class Jms(Resource):
                     jms_job = consul_kv.get_value(f'ConsulManager/record/jms/{vendor}/{account}')
                     runtime = jms_job.get('update')
                     count_sync = jms_job.get('count')
-                    nextime = getjob(f'{vendor}/{account}/jms').next_run_time.strftime("%m.%d/%H:%M")
+                    # 本进程的调度器没有运行时（多 worker 部署）拿不到任务对象，「下次运行时间」显示为无
+                    jms_job_obj = getjob(f'{vendor}/{account}/jms')
+                    nextime = jms_job_obj.next_run_time.strftime("%m.%d/%H:%M") if jms_job_obj else '无'
                     sync = True
                 ecs_list.append(
                     {
