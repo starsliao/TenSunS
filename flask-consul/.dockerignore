@@ -1,2 +1,12 @@
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# 测试与文档不需要进镜像
+tests/
+*.md
+
+# 构建文件本身不需要进镜像
+Dockerfile*
+.dockerignore
+.gitignore

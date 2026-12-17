@@ -187,6 +187,72 @@ class TTLCacheTest(unittest.TestCase):
         time.sleep(0.03)
         self.assertEqual(cache.get('k', loader), 2, '单次调用指定的 ttl 生效')
 
+    def test_invalidate_during_refresh_wins(self):
+        """取数过程中发生了失效：这次取到的「旧值」不能写回缓存。
+
+        场景：线程 A 在数据被修改之前就发出了读取请求；线程 B 修改数据并让缓存失效；
+        然后 A 的响应才回来。如果 A 把它读到的旧值写进缓存，失效就白做了，
+        旧值会一直留到过期——调用方以为「写入后立即可见」，实际读到的还是旧值。
+        """
+        cache = TTLCache(default_ttl=60)
+        state = {'value': 'old'}
+        started = threading.Event()
+        release = threading.Event()
+
+        def slow_loader():
+            snapshot = state['value']          # 在数据被修改之前读取
+            started.set()
+            release.wait(5)                    # 等到缓存被失效之后再返回
+            return snapshot
+
+        cache.get('k', lambda: 'initial')
+        cache.invalidate('k')
+        result = []
+
+        def reader():
+            result.append(cache.get('k', slow_loader))
+
+        thread = threading.Thread(target=reader)
+        thread.start()
+        self.assertTrue(started.wait(5))
+        state['value'] = 'new'
+        cache.invalidate('k')                  # 模拟「写入后失效」
+        release.set()
+        thread.join(10)
+        self.assertFalse(thread.is_alive())
+        # 读请求本身拿到的是它发出时的值，这是 unavoidable 的；但缓存里不能留下这个旧值
+        self.assertEqual(cache.get('k', lambda: 'fresh-after-invalidate'), 'fresh-after-invalidate',
+                         '失效之后发起的读取必须重新取数，不能命中失效前就在途的旧结果')
+
+    def test_invalidate_all_during_refresh_wins(self):
+        """清空全部缓存时同样要挡住在途的旧结果。"""
+        cache = TTLCache(default_ttl=60)
+        release = threading.Event()
+        started = threading.Event()
+
+        def slow_loader():
+            started.set()
+            release.wait(5)
+            return 'stale'
+
+        cache.get('k', lambda: 'initial')
+        cache.invalidate()
+        thread = threading.Thread(target=lambda: cache.get('k', slow_loader))
+        thread.start()
+        self.assertTrue(started.wait(5))
+        cache.invalidate()
+        release.set()
+        thread.join(10)
+        self.assertEqual(cache.get('k', lambda: 'fresh'), 'fresh')
+
+    def test_refresh_after_invalidate_is_kept(self):
+        """失效之后才开始取数的结果是新鲜的，应当正常写入缓存。"""
+        cache = TTLCache(default_ttl=60)
+        cache.get('k', lambda: 'old')
+        cache.invalidate('k')
+        self.assertEqual(cache.get('k', lambda: 'new'), 'new')
+        self.assertEqual(cache.get('k', lambda: 'should-not-be-called'), 'new')
+
     def test_stats(self):
         cache = TTLCache(default_ttl=60)
         cache.get('a', lambda: 1)

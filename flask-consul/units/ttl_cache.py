@@ -39,10 +39,13 @@ class TTLCache:
         self._data = {}          # key -> (过期时间戳, 值)
         self._lock = threading.Lock()
         self._refreshing = {}    # key -> threading.Event，用于让并发请求等待同一次刷新
+        # 失效的「代次」：每次失效都会加一。取数线程在开始取数时记下当时的代次，
+        # 写回缓存时如果代次变了，说明取数期间发生过失效，这次读到的可能是旧值，不写回。
+        self._generation = 0
         self.hits = 0
         self.misses = 0
 
-    def _fetch(self, key, loader, ttl):
+    def _fetch(self, key, loader, ttl, generation):
         """取数并写入缓存。失败时按 stale_while_error 决定是返回旧值还是抛出异常。
 
         注意：这里不碰 _refreshing。刷新标记由发起刷新的调用点持有并负责释放，
@@ -63,6 +66,11 @@ class TTLCache:
         if isinstance(value, Entry):
             ttl, value = value.ttl, value.value
         with self._lock:
+            if self._generation != generation:
+                # 取数期间缓存被失效过：这次读到的值可能已经是旧的，不写回。
+                # 本次调用仍把它返回给调用方（那是它发出请求时的数据），
+                # 但下一次读取会重新取数，不会命中这个在途的旧结果。
+                return value
             self._data[key] = (time.monotonic() + ttl, value)
         return value
 
@@ -89,25 +97,31 @@ class TTLCache:
             wait_for = self._refreshing.get(key)   # 已有线程在刷新：在锁外等它完成
             if wait_for is None:
                 self._refreshing[key] = threading.Event()   # 由当前线程负责刷新
+            generation = self._generation           # 记下取数开始时的代次
 
         if wait_for is None:
             try:
-                return self._fetch(key, loader, ttl)
+                return self._fetch(key, loader, ttl, generation)
             finally:
                 self._release(key)
 
         wait_for.wait()
         with self._lock:
             entry = self._data.get(key)
-        if entry is not None and entry[0] > time.monotonic():
+            current_generation = self._generation
+        if entry is not None and entry[0] > time.monotonic() and current_generation == generation:
             return entry[1]
-        # 那一轮刷新没有拿到新数据（失败，或写入后立刻又过期）：由当前线程自己取一次，
-        # 保证每个调用方都得到明确的结果——要么新值，要么按 stale_while_error 的设定处理。
-        return self._fetch(key, loader, ttl)
+        # 那一轮刷新没有留下可用的结果（失败、写入后立刻又过期，或中途发生过失效）：
+        # 由当前线程自己取一次，保证每个调用方都得到明确的结果。
+        return self._fetch(key, loader, ttl, current_generation)
+
+    def _bump_generation(self):
+        self._generation += 1
 
     def invalidate(self, *keys):
         """让指定 key 失效；不传 key 时清空全部缓存。"""
         with self._lock:
+            self._bump_generation()
             if keys:
                 for key in keys:
                     self._data.pop(key, None)
@@ -117,12 +131,14 @@ class TTLCache:
     def invalidate_if(self, predicate):
         """让所有满足 predicate(key) 的缓存项失效。"""
         with self._lock:
+            self._bump_generation()
             for key in [k for k in self._data if predicate(k)]:
                 del self._data[key]
 
     def clear_prefix(self, prefix):
         """让所有以 prefix 开头的 key 失效。"""
         with self._lock:
+            self._bump_generation()
             for key in [k for k in self._data if k.startswith(prefix)]:
                 del self._data[key]
 
