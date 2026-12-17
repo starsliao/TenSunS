@@ -22,10 +22,10 @@ export function copyText(text) {
     textarea.setAttribute('readonly', '')
     document.body.appendChild(textarea)
     textarea.select()
-    let ok = false
+    let ok
     try {
       ok = document.execCommand('copy')
-    } catch (e) {
+    } catch {
       ok = false
     }
     document.body.removeChild(textarea)

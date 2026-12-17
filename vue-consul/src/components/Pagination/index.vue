@@ -19,6 +19,8 @@ import { scrollTo } from '@/utils/scroll-to'
 
 export default {
   name: 'Pagination',
+  // v-model:page / v-model:limit 对应 update:page / update:limit；翻页或改每页条数时触发 pagination
+  emits: ['update:page', 'update:limit', 'pagination'],
   props: {
     total: {
       required: true,

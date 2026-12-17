@@ -15,7 +15,6 @@
           <svg-icon icon-class="user" />
         </span>
         <el-input
-          ref="username"
           v-model="loginForm.username"
           placeholder="用户名"
           name="username"
@@ -195,7 +194,7 @@ $cursor: #fff;
   }
 }
 
-/* reset element-ui css */
+/* 重置 Element Plus 的部分默认样式 */
 .login-container {
   .el-input {
     display: inline-block;

@@ -15,7 +15,7 @@
     "build": "vite build",
     "build:stage": "vite build --mode staging",
     "preview": "vite preview",
-    "lint": "eslint --ext .js,.vue src",
+    "lint": "eslint src",
     "test:unit": "vitest run --root .",
     "test:unit:watch": "vitest --root ."
   },
@@ -35,8 +35,12 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
     "jsdom": "^28.1.0",
     "sass": "^1.109.0",
     "vite": "^8.4.4",

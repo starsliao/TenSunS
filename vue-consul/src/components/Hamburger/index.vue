@@ -16,6 +16,8 @@
 <script>
 export default {
   name: 'Hamburger',
+  // 父组件用 @toggleClick 监听这个事件（Navbar 里保持了原有的驼峰写法，所以事件名不改成短横线）
+  emits: ['toggleClick'],
   props: {
     isActive: {
       type: Boolean,

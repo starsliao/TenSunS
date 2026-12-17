@@ -21,14 +21,14 @@ async function render(el, code) {
   let hljs
   try {
     hljs = await loadHljs()
-  } catch (e) {
+  } catch {
     return // 加载失败时保留纯文本，不影响页面
   }
   // highlight.js 会跳过已处理过的元素，内容变化后需要先清掉标记
   target.removeAttribute('data-highlighted')
   try {
     hljs.default.highlightElement(target)
-  } catch (e) {
+  } catch {
     // 语言未知等异常不应影响页面，保留纯文本即可
   }
 }
