@@ -3,8 +3,8 @@
 [![StarsL.cn](https://img.shields.io/badge/website-StarsL.cn-orange)](https://starsl.cn)
 [![Commits](https://img.shields.io/github/commit-activity/m/starsliao/TenSunS?color=ffff00)](https://github.com/starsliao/TenSunS/commits/main)
 [![open issues](http://isitmaintained.com/badge/open/starsliao/TenSunS.svg)](https://github.com/starsliao/TenSunS/issues)
-[![Python](https://img.shields.io/badge/python-%3C=v3.10-3776ab)](https://nodejs.org)
-[![Node.js](https://img.shields.io/badge/node.js-%3E=v14-229954)](https://nodejs.org)
+[![Python](https://img.shields.io/badge/python-3.14-3776ab)](https://www.python.org/)
+[![Node.js](https://img.shields.io/badge/node.js-%3E=v22.12-229954)](https://nodejs.org/)
 [![GitHub license](https://img.shields.io/badge/license-WTFPL-blueviolet)](https://github.com/starsliao/TenSunS/blob/main/LICENSE)
 [![OSCS Status](https://www.oscs1024.com/platform/badge/starsliao/TenSunS.svg?size=small)](https://www.murphysec.com/dr/Zoyt5g0huRavAtItj2)
 </div>
@@ -93,6 +93,8 @@
 ##### 注意
 - 所有安装方式Consul的管理token会自动生成，可以在Consul的配置文件或TenSunS的docker-compose.yaml中查看。
 - 已经部署Consul的用户可以在TenSunS的docker-compose.yaml或者K8S yaml文件的环境变量部分找到:`consul_token`,`consul_url`,并配置上你的Consul信息;环境变量`admin_passwd`是TenSunS登录admin账号的密码。
+- 以上三个环境变量`consul_token`,`consul_url`,`admin_passwd`为**必填**：未设置、或仍是安装脚本里的占位符（`xxxxx-xxxxx-xxxxx`、`x.x.x.x`、`xxxxxxxx`）时，后端容器启动会直接退出并在日志里说明缺少哪一项（`docker logs flask-consul`可查看），不会再使用内置的默认值。
+- 另有若干可选项（缓存时间、云API并发数、跨域白名单、审计日志、HTTP SD 的 token 等），含义见 `install/docker-compose/tensuns_install_only.sh` 生成的配置文件中的注释。
 - **安装使用中遇到问题，以及问题排查，请参考：[FAQ](https://github.com/starsliao/TenSunS/blob/main/docs/FAQ.md)**
 ##### 🎉活动
 - **登录后你可以在`系统设置`中来`自定义登录页`：[欢迎Show出你的登录页](https://github.com/starsliao/TenSunS/issues/75)。**

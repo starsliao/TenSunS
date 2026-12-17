@@ -1,16 +1,14 @@
-# Vue 2 + Element UI → Vue 3 + Element Plus 页面迁移指南
+# Vue 3 + Element Plus 写法说明
 
-本文件是迁移 `src/views/**/*.vue` 时的**唯一规则来源**。脚手架（入口、路由、store、公共组件、指令、图标）已经迁移完成并通过构建，你只需要按本指南改页面。
+本项目的前端已从 Vue 2 + Element UI 迁移到 **Vue 3 + Element Plus + Vite**。页面里的写法与网上常见的
+vue-element-admin（Vue 2）教程有不少差别，这份说明记录了两者对照的写法，**新增或修改页面时请按右列（Vue 3）的写法**。
 
-## 铁律
+## 约定
 
-1. **保留 Prometheus HTTP SD 功能**（另一个工具 codex 完成的工作，用户明确要求不能弄坏）。
-   识别标志：`sd_type`、`sd_host`、`HTTP SD`、`http_sd_configs`、`/api/sd/`、`sd_host`。
-   页面里这类逻辑（数据字段、`v-if="sd_type === 'http'"`、提交给后端的 `sd_type`/`sd_host`）**一个字都不要改语义**，只做语法层面的迁移。
-2. **只做语法迁移，不改行为**：文案、接口路径、请求参数、字段名、交互流程、校验规则全部保持不变。
-3. **只改分配给你的文件**。发现别的文件有问题，写进返回结果，不要动手。
-4. 不要 `git commit` / `git checkout` / `git stash`。提交由主流程统一做。
-5. 用精确编辑（Edit）改，不要整文件重写——整文件重写最容易丢掉别人的代码。
+- **不要改变接口行为**：接口路径、请求参数、字段名、校验规则都属于对外约定，调整时前后端要一起改。
+- **Prometheus 服务发现的切换（Consul SD / HTTP SD）**：`views/*/pconfig.vue` 里的 `sd_type`（`'consul'` / `'http'`）
+  与 `sd_host` 会原样提交给后端，后端据此生成 `consul_sd_configs` 或 `http_sd_configs`。改动这些页面时两个选项都要保留。
+- **改已有文件用精确修改**，不要整文件重写——页面里有不少历史功能，整文件重写容易把别处的逻辑弄丢。
 
 ## 迁移对照表
 
@@ -39,7 +37,7 @@
 | `<pagination :page.sync="a" :limit.sync="b">` | `<pagination v-model:page="a" v-model:limit="b">` |
 | `:current-page.sync` / `:page-size.sync` | `v-model:current-page` / `v-model:page-size` |
 
-### 3. 单选/复选按钮的值（**重要，涉及 HTTP SD**）
+### 3. 单选/复选按钮的值（重要）
 
 Element Plus 把绑定值的属性从 `label` 改成了 `value`（`label` 现在只表示显示文字，兼作值已被弃用）：
 
@@ -99,7 +97,7 @@ export default {
 
 `this.$delete(arr, index)` 已移除，改成 `arr.splice(index, 1)`。
 
-### 7. 表格内联过滤 → 计算属性（性能优化，用户要求的）
+### 7. 表格过滤用计算属性（不要写在模板里）
 
 原写法（每次渲染都重新过滤）：
 
@@ -147,40 +145,31 @@ computed: {
 - `v-highlightjs`、`v-clipboard:copy` 指令**不用改**（已用自研实现替代，接口一致）。
 - `slot-scope="scope"` 后面用 `scope.row` 的，改成 `#default="scope"` 后 `scope.row` 照常可用。
 
-## 自检（改完每个文件都要做）
+## 新增页面时容易出错的地方
+
+- **图标**：模板里直接写组件名即可（`<el-icon><Refresh /></el-icon>`，全部图标已全局注册）；
+  但作为属性值绑定时（`:icon="Edit"`）需要在 `<script>` 里 import，并放进 `data()` 的返回对象，
+  否则模板里取到的是 `undefined`。旧图标名与新组件的对照见 `src/icons/element-icon-map.js`。
+- **单选 / 复选按钮**：绑定值用 `value`，不要用 `label`（`label` 在 Element Plus 里只表示显示文字，
+  兼作绑定值的旧写法已弃用，3.0 会移除）。`el-option` 的 `label` 是显示文字，保持不变。
+- **列表过滤**用计算属性，不要写在模板里：`:data="list.filter(...)"` 每次渲染都会重新计算。
+- **状态管理**用 Pinia（`import { useXxxStore } from '@/store'`）。`this.$store.state.x`、
+  `this.$store.dispatch('a/b')` 这类 Vuex 风格的调用仍可用（有兼容层），但新代码建议直接用 store。
+  `import { mapGetters } from 'vuex'` 要改成 `from '@/store'`。
+- **样式**：SCSS 里用 `@use`，不支持 `~@/` 前缀；环境变量用 `import.meta.env.VITE_*`，没有 `process.env`。
+- **不要在模块顶层互相 import** `@/store` 与 `@/router`（会形成循环依赖：router → layout → Navbar → store → router）。
+  确实需要时，在函数内部用 `await import('@/router')`。
+
+## 检查改动
 
 ```bash
 cd vue-consul
-npx vite build 2>&1 | grep -E "error|Error|✗" | head -20
+npx vite build          # 整包构建
+npm run test:unit       # 单元测试
 ```
 
-构建会输出第一个遇到的错误。**只关注属于你负责文件的错误**；别的文件的错误是别的代理正在处理，忽略即可（但如果构建卡在别人的文件上导致你的文件没被检查到，用下面的方式单独验证）。
-
-单独验证一个文件能否被正确编译（推荐，不受别的文件影响）：
+确认某个页面没有残留旧写法（应当没有输出）：
 
 ```bash
-node -e "
-const { parse, compileTemplate, compileScript } = require('@vue/compiler-sfc');
-const fs = require('fs');
-const file = process.argv[1];
-const src = fs.readFileSync(file, 'utf8');
-const { descriptor, errors } = parse(src, { filename: file });
-if (errors.length) { console.log('PARSE 错误:', errors); process.exit(1) }
-const s = compileScript(descriptor, { id: 'x' });
-const t = compileTemplate({ source: descriptor.template.content, filename: file, id: 'x' });
-if (t.errors.length) { console.log('TEMPLATE 错误:', t.errors.map(e => String(e))); process.exit(1) }
-console.log('OK:', file);
-" src/views/xxx/yyy.vue
+grep -nE 'slot="|slot-scope=|\.sync=|\$delete\(|\.native|from .vuex.|icon="el-icon-|size="mini"' src/views/xxx/yyy.vue
 ```
-
-注意：项目是 `"type": "module"`，上面用 `require` 的 `node -e` 需要改成 `node --input-type=commonjs -e "…"` 或者把脚本存成 `.cjs` 文件再运行。
-
-另外用下面的检查确认没有遗漏（应当输出 0）：
-
-```bash
-grep -cE 'slot="|slot-scope=|\.sync=|\$delete\(|\.native|from .vuex.|icon="el-icon-|prefix-icon="el-icon-|size="mini"' src/views/xxx/yyy.vue
-```
-
-## 返回结果
-
-完成后返回一段简短的中文说明：改了哪些文件、每类改动各几处、有没有拿不准的地方、有没有发现别的文件的问题、有没有任何可能影响 HTTP SD 功能的改动（理想情况下是「无语义改动，仅 label→value」）。
