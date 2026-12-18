@@ -1,0 +1,17 @@
+# 行尾设置。只对「在 Linux 上运行、CRLF 会导致出错」的文件固定为 LF，
+# 其它文件不在这里规定，沿用每个人自己的 core.autocrlf 配置。
+
+# Shell 脚本：CRLF 的脚本在 Linux 上会报 $'\r': command not found
+*.sh text eol=lf
+
+# Makefile：CRLF 会让 make 报「missing separator」
+Makefile text eol=lf
+
+# Dockerfile 与容器里的配置文件
+Dockerfile* text eol=lf
+*.conf text eol=lf
+
+# docker compose 与 Consul 的配置
+docker-compose.yml text eol=lf
+*.hcl text eol=lf
+*.hcl.template text eol=lf

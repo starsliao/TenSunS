@@ -65,6 +65,18 @@
 ---
 
 ## 💾部署说明
+#### 🔨从源码构建并部署（仓库根目录的 docker-compose.yml）
+适用于已经拿到这份代码、想直接在本机或服务器上跑起来的情况：用仓库里的 Dockerfile 构建前后端镜像，并带一个单节点 Consul。
+```bash
+git clone https://github.com/starsliao/TenSunS.git && cd TenSunS
+cp .env.example .env          # 然后编辑 .env，填写 CONSUL_TOKEN 与 ADMIN_PASSWD
+./deploy-init.sh              # 检查 .env，并生成 Consul 的配置文件
+docker compose up -d --build  # 构建镜像并启动；访问 http://<IP>:1026
+```
+- 更新代码后重新部署：`git pull && docker compose up -d --build`
+- 两个必填项的含义、随机密钥的生成方法、可选配置，都写在 [`.env.example`](.env.example) 里。
+- 连接已有的 Consul、更换端口或镜像，见 [`docker-compose.yml`](docker-compose.yml) 里的注释。
+- ⚠️这套服务与下面 `install/` 目录的安装脚本使用相同的容器名，两者**不要同时运行**。
 #### ♨TenSunS 版本更新只需在`docker-compose.yaml`所在目录执行`docker-compose pull && docker-compose up -d`即可完成更新。
 #### 💥新增基于docker/K8S的一键部署脚本,Consul独立部署脚本,安装脚本统一放置install目录
 ##### 基于docker-compose安装

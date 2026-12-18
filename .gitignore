@@ -1,3 +1,11 @@
 
 # CodeGraph local index
 .codegraph/
+
+# 部署密钥（docker compose 用），从 .env.example 复制而来
+.env
+.env.*
+!.env.example
+
+# deploy-init.sh 生成的 Consul 配置，里面含有 ACL 令牌（目录本身由 deploy-init.sh 创建）
+consul/config/

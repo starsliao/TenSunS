@@ -1,0 +1,137 @@
+# TenSunS 一键部署：从源码构建后端与前端，并带一个单节点 Consul。
+#
+# 用法（在本文件所在目录，即仓库根目录）：
+#   1. 准备 .env：  cp .env.example .env   然后修改里面的两个密钥（见文件末尾的说明）
+#   2. 构建并启动： docker compose up -d --build
+#   3. 打开：       http://<主机IP>:1026   用户名 admin，密码是 .env 里的 ADMIN_PASSWD
+#
+# 更新代码后重新部署： docker compose up -d --build
+#
+# 说明：
+# - 后端只支持单 worker（定时任务运行在进程内），不要给它增加副本数。
+# - 三个服务的名字（consul / flask-consul / nginx-consul）不要改：
+#   前端镜像里的 nginx 配置写死了用 flask-consul 这个名字访问后端，
+#   后端也是用 consul 这个名字访问 Consul，见下面各自的 consul_url。
+#   服务名、容器名、hostname 三者与 install/docker-compose/all_install.sh 保持一致。
+# - 这套服务和 install/ 下的安装脚本用的是相同的容器名，不能同时运行。
+# - 想连接已有的 Consul、不让这里启动 Consul：见文件末尾「使用已有的 Consul」。
+
+services:
+
+  consul:
+    # 与 install/docker-compose/all_install.sh 使用的是同一个镜像，Consul 版本保持不变
+    image: ${CONSUL_IMAGE:-swr.cn-south-1.myhuaweicloud.com/starsl.cn/consul:latest}
+    container_name: consul
+    hostname: consul
+    restart: unless-stopped
+    command: agent
+    ports:
+      # Consul 的 UI 与 HTTP API。只想在本机访问时，把 "8500:8500" 改成 "127.0.0.1:8500:8500"
+      - "8500:8500"
+    volumes:
+      - consul-data:/consul/data
+      - ./consul/config:/consul/config
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      # 把 .env 里的令牌以 CONSUL_HTTP_TOKEN 的名字传进容器：
+      # Consul 自带的命令行工具（consul members 等）会自动读取这个名字的变量作为令牌，
+      # 下面的健康检查要用它。Agent 自身的令牌不来自这里，而是来自挂载进去的配置文件。
+      CONSUL_HTTP_TOKEN: ${CONSUL_TOKEN}
+    healthcheck:
+      # 端口开放不代表就绪（ACL 初始化、选主还没完成）。用 Consul 自带的命令行工具确认。
+      # 请求成功同时说明了两件事：agent 已响应，并且 .env 里的令牌确实有效
+      # （ACL 的默认策略是拒绝，令牌不对的话这个命令会失败）。
+      test: ["CMD-SHELL", "consul members -http-addr=http://127.0.0.1:8500 >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks:
+      - tensuns
+
+  flask-consul:
+    build:
+      context: ./flask-consul
+      # 需要换基础镜像时在这里覆盖（或在 .env 里设置 PYTHON_BASE_IMAGE）
+      args:
+        BASE_IMAGE: ${PYTHON_BASE_IMAGE:-registry.cn-shenzhen.aliyuncs.com/starsl/python:3.14-slim}
+    image: tensuns/flask-consul:local
+    container_name: flask-consul
+    hostname: flask-consul
+    restart: unless-stopped
+    depends_on:
+      consul:
+        condition: service_healthy
+    environment:
+      # ── 必填（来自 .env）──
+      consul_token: ${CONSUL_TOKEN}
+      consul_url: http://consul:8500/v1
+      admin_passwd: ${ADMIN_PASSWD}
+      log_level: ${LOG_LEVEL:-INFO}
+      TZ: ${TZ:-Asia/Shanghai}
+      # ── 可选：取消注释后生效 ──
+      # Prometheus 通过 HTTP SD（/api/sd/...）发现监控目标时，访问接口所用的令牌；留空则不鉴权
+      # sd_token: please-change-me
+      # Consul 读取缓存的过期时间（秒），设为 0 关闭
+      # consul_kv_cache_ttl: 5
+      # 云监控指标接口的结果缓存时间（秒），最长 300，设为 0 关闭
+      # metrics_cache_ttl: 30
+      # 同步云资源时逐个查询实例详情的并发数（1~32）
+      # cloud_api_concurrency: 8
+      # 允许跨域访问的来源白名单（逗号分隔）；留空则不启用跨域
+      # cors_origins: https://ops.example.com
+      # 是否记录写接口的审计日志
+      # audit_log: "true"
+    healthcheck:
+      # 这个接口不需要登录，并且会读取 Consul：同时验证了服务本身和到 Consul 的连通性
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:2026/api/login/logo"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - tensuns
+
+  nginx-consul:
+    build:
+      context: ./vue-consul
+    image: tensuns/nginx-consul:local
+    container_name: nginx-consul
+    hostname: nginx-consul
+    restart: unless-stopped
+    depends_on:
+      flask-consul:
+        condition: service_healthy
+    ports:
+      # TenSunS 的访问入口。要换端口就改前面的数字，例如 "8080:1026"
+      - "1026:1026"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:1026/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - tensuns
+
+networks:
+  tensuns:
+    name: tensuns
+
+volumes:
+  # Consul 的数据（KV、ACL）。删除这个卷会丢失全部配置，包括云厂商的密钥和任务定义。
+  consul-data:
+    name: tensuns-consul-data
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 使用已有的 Consul（不让这里启动 Consul）
+#
+#   1. 在 .env 里把 CONSUL_TOKEN 换成你现有 Consul 的令牌
+#   2. 只启动后端和前端：
+#        docker compose up -d --build flask-consul nginx-consul
+#      （compose 会因为依赖关系自动带上 consul 服务；不想要它，在启动前先注释掉
+#        consul 服务以及 flask-consul 的 depends_on，并把下面的 consul_url 改成实际地址）
+#   3. 现有的 Consul 如果不在这台机器的 docker 网络里，把 consul_url 的 http://consul:8500/v1
+#      改成它的实际地址。注意：容器里的 127.0.0.1 指的是容器自己，不是宿主机。
+# ─────────────────────────────────────────────────────────────────────────────
