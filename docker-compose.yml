@@ -52,9 +52,10 @@ services:
   flask-consul:
     build:
       context: ./flask-consul
-      # 需要换基础镜像时在这里覆盖（或在 .env 里设置 PYTHON_BASE_IMAGE）
+      # 需要换基础镜像或 Python 包下载源时在这里覆盖（或在 .env 里设置，见 .env.example）
       args:
         BASE_IMAGE: ${PYTHON_BASE_IMAGE:-registry.cn-shenzhen.aliyuncs.com/starsl/python:3.14-slim}
+        PIP_INDEX: ${PIP_INDEX:-https://mirrors.cloud.tencent.com/pypi/simple}
     image: tensuns/flask-consul:local
     container_name: flask-consul
     hostname: flask-consul

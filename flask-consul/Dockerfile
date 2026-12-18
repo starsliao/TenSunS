@@ -10,7 +10,10 @@ FROM ${BASE_IMAGE} AS builder
 # 固定 pip / setuptools 版本，避免基础镜像自带的版本过旧导致解析失败
 ARG PIP_VERSION=26.3.1
 ARG SETUPTOOLS_VERSION=84.2.1
-ARG PIP_INDEX=https://mirrors.aliyun.com/pypi/simple
+# Python 包的下载源。默认用腾讯云的镜像；在腾讯云服务器上可以换成内网地址
+# https://mirrors.tencentyun.com/pypi/simple（不经过公网）。改的地方是仓库根目录的 .env，
+# 见 PIP_INDEX 这一项。单独用 docker build 时用 --build-arg PIP_INDEX=... 覆盖。
+ARG PIP_INDEX=https://mirrors.cloud.tencent.com/pypi/simple
 
 COPY requirements.txt /tmp/requirements.txt
 RUN python -m pip install --no-cache-dir --index-url ${PIP_INDEX} \
