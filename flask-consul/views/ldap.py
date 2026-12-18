@@ -3,17 +3,10 @@ ldap信息填写
 """
 from flask import Blueprint
 from flask_restful import reqparse, Resource, Api
-import sys
 
 from units.json_response import JsonResponse
 from units.ldap.ldap_consul import Ldap_Consul
-
-sys.path.append("..")
 from units import token_auth, consul_kv,myaes
-from itsdangerous import TimedJSONWebSignatureSerializer
-
-secret_key = consul_kv.get_value('ConsulManager/assets/secret/skey')['sk']
-s = TimedJSONWebSignatureSerializer(secret_key,expires_in=28800)
 
 blueprint = Blueprint('ldap',__name__)
 api = Api(blueprint)
