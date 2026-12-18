@@ -32,7 +32,7 @@
     "pinia": "^4.1.1",
     "vue": "^3.5.47",
     "vue-router": "^5.7.3",
-    "xlsx": "^0.18.5"
+    "write-excel-file": "^4.1.18"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

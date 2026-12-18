@@ -61,9 +61,10 @@ export default defineConfig(({ mode }) => {
           codeSplitting: {
             groups: [
               {
-                // xlsx：导出 Excel 时才加载（约 800KB）
-                name: 'xlsx',
-                test: /[\\/]node_modules[\\/](xlsx|cpexcel|codepage)[\\/]/,
+                // 导出 Excel 用的 write-excel-file 及其唯一的前端依赖 fflate（压缩）：
+                // 只在点「导出」时才加载。archiver-node 只用于 Node 端，不会进浏览器包
+                name: 'excel-export',
+                test: /[\\/]node_modules[\\/](write-excel-file|fflate)[\\/]/,
                 priority: 40
               },
               {
