@@ -11,7 +11,8 @@ from unittest import mock
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.py')
 SOURCE = io.open(CONFIG_PATH, encoding='utf-8').read()
 
-VALID = {'consul_token': '0a79caed-8a45-49b9-97a6-86e50e12b234',
+# 测试用的合法配置。令牌是一个明显虚构的值（全 0 的 UUID 格式），不使用任何真实凭据。
+VALID = {'consul_token': '00000000-0000-4000-8000-000000000000',
          'consul_url': 'http://consul:8500/v1', 'admin_passwd': 'real-password'}
 
 
