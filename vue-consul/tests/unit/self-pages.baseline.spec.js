@@ -103,10 +103,18 @@ const settle = async(ms = 40) => {
   await nextTick()
 }
 
-// 挂载页面并等待初始数据加载完成
+// 挂载页面并等待初始数据加载完成。
+//
+// 返回的 wrapper 指向「承载页面逻辑的组件」：重构前就是页面根组件本身；重构后页面只是一个薄封装，
+// 逻辑在子组件 SelfResourceManager 里。这里做一次定位，下面的用例就可以不用关心页面内部的结构，
+// 断言写法在重构前后完全一样——这样才能用同一份测试证明「行为没有变」。
 const mountPage = async dir => {
-  const wrapper = mount(COMPONENTS[dir], { attachTo: document.body })
+  const root = mount(COMPONENTS[dir], { attachTo: document.body })
   await settle()
+  const manager = root.findComponent({ name: 'SelfResourceManager' })
+  const wrapper = manager.exists() ? manager : root
+  // 卸载时要卸载整个页面（root），只卸载子组件会留下残余
+  wrapper.__rootToUnmount = root
   return wrapper
 }
 
@@ -115,7 +123,7 @@ const mountPage = async dir => {
 // 这个 ref 会是 undefined，表现为「未处理的拒绝」。
 const unmountPage = async wrapper => {
   await settle()
-  wrapper.unmount()
+  ;(wrapper.__rootToUnmount || wrapper).unmount()
 }
 
 beforeEach(() => { calls.length = 0 })
@@ -461,8 +469,7 @@ describe('自建资源管理页面：重构前的行为基线', () => {
 
   it('校验规则：每个表单字段都必填；Exporter 额外要求 IP:端口 格式', async() => {
     for (const dir of Object.keys(PAGES)) {
-      const Component = await load(dir)
-      const wrapper = mount(COMPONENTS[dir])
+      const wrapper = await mountPage(dir)
       const rules = wrapper.vm.rules
       for (const field of ['vendor', 'account', 'region', 'group', 'name', 'ip', 'port']) {
         expect(rules[field], `${dir}: ${field}`).toBeDefined()
@@ -494,6 +501,41 @@ describe('自建资源管理页面：重构前的行为基线', () => {
         expect(rules.os[0].required).toBe(true)
         expect(rules.ver).toBeUndefined()
       }
+
+      // 特殊字符校验：与重构前的页面逐字符一致。这些字符串里的反斜杠很容易在抄写时写错
+      // （源码里写两个反斜杠才是「一个反斜杠」），所以把实际行为明确下来。
+      const validateName = value => {
+        let received = 'NOT_CALLED'
+        rules.name[1].validator({}, value, e => (received = e))
+        return received
+      }
+      expect(validateName('web-01')).toBeUndefined()
+      expect(validateName('web_01.本地')).toBeUndefined()
+      for (const bad of ['web 01', 'a\\b', 'a:b', 'a;b', 'a?b', 'a"b', "a'b", 'a|b', 'a=b', 'a*b', 'a&b', 'a$b', 'a#b', 'a!b', 'a~b', 'a`b', 'a[b', 'a]b', 'a{b', 'a}b']) {
+        expect(validateName(bad), `输入 ${JSON.stringify(bad)} 应被拒绝`).toBeInstanceOf(Error)
+      }
+      // 错误提示文字：以一个反斜杠结尾（问号后紧跟反斜杠，中间没有空格）
+      expect(validateName('a b').message).toBe('不能含有空格或 [ ]`~!#$^&*=|"{}\':;?\\')
+      // 页面里的「不能含特殊字符」方法
+      expect(wrapper.vm.checkSpecialKey('web-01')).toBe(true)
+      expect(wrapper.vm.checkSpecialKey('a\\b')).toBe(false)
+      expect(wrapper.vm.checkSpecialKey('a b')).toBe(false)
+
+      // 表单引用指向内联表单（名称、系统/版本、IP、端口所在的那个），
+      // 所以 validate() / clearValidate() 只作用于内联表单里的字段。
+      // 这是重构前就有的行为（原来两个表单用了同一个 ref 名，后出现的覆盖了先出现的），重构后保持不变。
+      wrapper.vm.handleCreate()
+      await settle()
+      const dataForm = wrapper.vm.$refs.dataForm
+      expect(dataForm, `${dir}: 打开新增对话框后 $refs.dataForm 应存在`).toBeTruthy()
+      expect(Array.isArray(dataForm), `${dir}: $refs.dataForm 不应是数组（重名 ref 会变成数组）`).toBe(false)
+      expect(dataForm.$el.classList.contains('demo-form-inline'), `${dir}: dataForm 指向内联表单`).toBe(true)
+      // 内联表单里的字段（也就是会被校验的字段）：从模板里写的 prop 属性读，不依赖组件的内部结构
+      const validatedFields = Array.from(dataForm.$el.querySelectorAll('.el-form-item'))
+        .map(item => item.__vueParentComponent?.props?.prop)
+        .filter(Boolean).sort()
+      expect(validatedFields, `${dir}: 内联表单（受校验）的字段`).toEqual(
+        (['kafka', 'es'].includes(dir) ? ['exporter', 'ip', 'name', 'port', 'ver'] : ['ip', 'name', 'os', 'port']).sort())
       await unmountPage(wrapper)
     }
   })
