@@ -1,7 +1,6 @@
 # TenSunS 后端依赖（Python 3.14，全部锁定精确版本）
 #
 # 生成方式：uv pip compile --python-version 3.14 --python-platform x86_64-manylinux_2_28
-# 已验证 x86_64 与 aarch64 两种架构解析出的版本完全一致。
 #
 # 基础镜像必须用 glibc 版本（python:3.14-slim），不能用 alpine：
 #   华为云 SDK 核心（huaweicloudsdkcore）强制依赖 pymongo，而 pymongo 没有 musl wheel，

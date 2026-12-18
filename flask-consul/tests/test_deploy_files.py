@@ -29,39 +29,22 @@ def dockerfile_steps(path):
 
 
 class DockerfileTest(unittest.TestCase):
-    def test_arm64_dockerfile_matches_main(self):
-        """Dockerfile-arm64 的构建步骤必须与主 Dockerfile 一致，只有 BASE_IMAGE 默认值可以不同。
-
-        这个文件之前因为长期没人同步，一直停在 python:3.10，用它构建出来的镜像跑不了新代码。
-        """
-        main = dockerfile_steps(os.path.join(BASE_DIR, 'Dockerfile'))
-        arm64 = dockerfile_steps(os.path.join(BASE_DIR, 'Dockerfile-arm64'))
-        self.assertEqual(len(main), len(arm64), '两份 Dockerfile 的指令数量应相同')
-        for index, (a, b) in enumerate(zip(main, arm64)):
-            if a.startswith('ARG BASE_IMAGE=') and b.startswith('ARG BASE_IMAGE='):
-                continue
-            self.assertEqual(a, b, f'第 {index + 1} 条指令不一致')
-
     def test_uses_glibc_base_image(self):
         """基础镜像必须是 glibc 版本：pymongo 没有 musl wheel，alpine 上无法以 wheel 安装。"""
-        for name in ('Dockerfile', 'Dockerfile-arm64'):
-            with self.subTest(dockerfile=name):
-                text = read(os.path.join(BASE_DIR, name))
-                for line in text.splitlines():
-                    if line.strip().startswith(('FROM', 'ARG BASE_IMAGE')):
-                        self.assertNotRegex(line.lower(), r'alpine',
-                                            f'{name} 不能使用 alpine 基础镜像：{line.strip()}')
+        text = read(os.path.join(BASE_DIR, 'Dockerfile'))
+        for line in text.splitlines():
+            if line.strip().startswith(('FROM', 'ARG BASE_IMAGE')):
+                self.assertNotRegex(line.lower(), r'alpine',
+                                    f'Dockerfile 不能使用 alpine 基础镜像：{line.strip()}')
 
     def test_python_version_matches_site_packages_path(self):
         """COPY 的 site-packages 路径里的 Python 版本要与基础镜像一致。"""
-        for name in ('Dockerfile', 'Dockerfile-arm64'):
-            with self.subTest(dockerfile=name):
-                text = read(os.path.join(BASE_DIR, name))
-                base = re.search(r'ARG BASE_IMAGE=\S*python:(\d+)\.(\d+)', text)
-                self.assertIsNotNone(base, f'{name} 的 BASE_IMAGE 应写明 Python 主次版本')
-                expected = f'/usr/local/lib/python{base.group(1)}.{base.group(2)}/site-packages'
-                self.assertIn(f'COPY --from=builder {expected} {expected}', text,
-                               'site-packages 的路径应与基础镜像的 Python 版本一致')
+        text = read(os.path.join(BASE_DIR, 'Dockerfile'))
+        base = re.search(r'ARG BASE_IMAGE=\S*python:(\d+)\.(\d+)', text)
+        self.assertIsNotNone(base, 'Dockerfile 的 BASE_IMAGE 应写明 Python 主次版本')
+        expected = f'/usr/local/lib/python{base.group(1)}.{base.group(2)}/site-packages'
+        self.assertIn(f'COPY --from=builder {expected} {expected}', text,
+                      'site-packages 的路径应与基础镜像的 Python 版本一致')
 
     def test_requirements_are_pinned_and_complete(self):
         """requirements.txt：每行都锁定精确版本，且能解析出所有顶层依赖。"""
@@ -132,21 +115,48 @@ class DockerfileTest(unittest.TestCase):
 
 
 class FrontendDockerfileTest(unittest.TestCase):
-    def test_arm64_dockerfile_matches_main(self):
-        frontend = os.path.join(ROOT_DIR, 'vue-consul')
-        main = dockerfile_steps(os.path.join(frontend, 'Dockerfile'))
-        arm64 = dockerfile_steps(os.path.join(frontend, 'Dockerfile-arm64'))
-        self.assertEqual(main, arm64, '前端两份 Dockerfile 的构建步骤应完全相同')
-
     def test_no_legacy_openssl_flag(self):
         """Node 26 不再需要 --openssl-legacy-provider。"""
         frontend = os.path.join(ROOT_DIR, 'vue-consul')
-        for name in ('Dockerfile', 'Dockerfile-arm64'):
-            steps = dockerfile_steps(os.path.join(frontend, name))
-            # 只检查有效指令（注释里提到这个词是正常的）
-            self.assertFalse(any('openssl-legacy-provider' in step for step in steps),
-                             f'{name} 的指令里仍有 --openssl-legacy-provider')
-            self.assertTrue(any('npm run build' in step for step in steps), f'{name} 应执行 npm run build')
+        steps = dockerfile_steps(os.path.join(frontend, 'Dockerfile'))
+        # 只检查有效指令（注释里提到这个词是正常的）
+        self.assertFalse(any('openssl-legacy-provider' in step for step in steps),
+                         'Dockerfile 的指令里仍有 --openssl-legacy-provider')
+        self.assertTrue(any('npm run build' in step for step in steps), 'Dockerfile 应执行 npm run build')
+
+
+class DockerfileInventoryTest(unittest.TestCase):
+    def test_only_two_dockerfiles(self):
+        """仓库里只保留 flask-consul/Dockerfile 与 vue-consul/Dockerfile。
+
+        曾经有过几个变体（tensuns 定制版、阿里云备份版、两个 arm64 版），都因为长期没人同步而失效：
+        有的依赖仓库里根本不存在的文件，有的停在旧版本的基础镜像上，构建出来的镜像跑不了新代码。
+        需要换基础镜像时用主 Dockerfile 的 BASE_IMAGE 构建参数，不要再新增变体。
+        """
+        found = []
+        for root, dirs, files in os.walk(ROOT_DIR):
+            dirs[:] = [d for d in dirs if d not in ('.git', 'node_modules', 'dist', '.codegraph', '__pycache__')]
+            for name in files:
+                # 变体的命名不统一：有点号（Dockerfile.bak_aliyun）也有连字符（Dockerfile-arm64），
+                # 所以凡是名字以 Dockerfile 开头的文件都算
+                if name == 'Dockerfile' or name.startswith('Dockerfile'):
+                    found.append(os.path.relpath(os.path.join(root, name), ROOT_DIR).replace(os.sep, '/'))
+        self.assertEqual(sorted(found), ['flask-consul/Dockerfile', 'vue-consul/Dockerfile'])
+
+    def test_no_arm_mentions_in_build_files(self):
+        """构建与部署相关文件里不应再出现 arm64 / aarch64。"""
+        targets = [os.path.join(ROOT_DIR, 'Makefile'),
+                   os.path.join(BASE_DIR, 'Dockerfile'),
+                   os.path.join(ROOT_DIR, 'vue-consul', 'Dockerfile'),
+                   os.path.join(ROOT_DIR, 'README.md')]
+        targets += [os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(ROOT_DIR, 'install')) for f in fs]
+        for path in targets:
+            if not os.path.exists(path):
+                continue
+            with open(path, encoding='utf-8', errors='replace') as handle:
+                text = handle.read()
+            self.assertNotRegex(text.lower(), r'arm64|aarch64',
+                                f'{os.path.relpath(path, ROOT_DIR)} 里仍有 arm64 / aarch64 的内容')
 
 
 class InstallScriptTest(unittest.TestCase):
