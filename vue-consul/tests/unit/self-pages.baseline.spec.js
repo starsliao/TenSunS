@@ -21,22 +21,40 @@ config.global.stubs = {
 
 // vi.mock 会被提升到所有 import 之前执行，所以它们依赖的东西必须用 vi.hoisted 同样提升，
 // 否则工厂函数运行时这些变量还没有初始化。
-const { calls, exported, stubApi } = vi.hoisted(() => {
+const { calls, exported, stubApi, SAMPLE } = vi.hoisted(() => {
   const calls = []      // 每次 API 调用：[函数名, api 模块名, ...参数]
   const exported = []   // 每次导出 Excel 的参数
+  // 共 35 条：默认每页 30 条，这样可以测到分页。前 2 条是语义化的固定数据
+  const SAMPLE = [
+    { vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'web-01', instance: '10.0.0.1:9100', os: 'linux', ver: '7.10', exporter: '10.0.0.9:9114' },
+    { vendor: 'v2', account: 'a2', region: 'r1', group: 'g1', name: 'db-02', instance: '10.0.0.2:3306', os: 'windows', ver: '8.5', exporter: '10.0.0.9:9308' },
+    ...Array.from({ length: 33 }, (_, i) => ({
+      vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: `host-${String(i + 3).padStart(2, '0')}`,
+      instance: `10.0.0.${i + 3}:9100`, os: 'linux', ver: '7.10', exporter: `10.0.0.${i + 3}:9114`
+    }))
+  ]
   // 各页面的 api 模块（@/api/selfxxx）的桩：记录调用并返回固定的数据
   const stubApi = name => ({
     getAllList: vi.fn((...args) => {
       calls.push(['getAllList', name, ...args])
-      return Promise.resolve({ all_list: [], vendor_list: [], account_list: [], region_list: [], group_list: [] })
+      // 筛选接口：按传入的条件过滤（与后端行为一致：条件为空字符串表示不限）
+      const [vendor = '', account = '', region = '', group = ''] = args
+      const all = SAMPLE
+      const picked = all.filter(row => (!vendor || row.vendor === vendor) && (!account || row.account === account)
+        && (!region || row.region === region) && (!group || row.group === group))
+      return Promise.resolve({
+        all_list: picked,
+        vendor_list: [...new Set(picked.map(r => r.vendor))],
+        account_list: [...new Set(picked.map(r => r.account))],
+        region_list: [...new Set(picked.map(r => r.region))],
+        group_list: [...new Set(picked.map(r => r.group))]
+      })
     }),
     getAllInfo: vi.fn(() => {
       calls.push(['getAllInfo', name])
       return Promise.resolve({
-        all_list: [
-          { vendor: 'v1', account: 'a1', region: 'r1', group: 'g1', name: 'web-01', instance: '10.0.0.1:9100', os: 'linux', ver: '7.10', exporter: '10.0.0.9:9114' },
-          { vendor: 'v2', account: 'a2', region: 'r1', group: 'g1', name: 'db-02', instance: '10.0.0.2:3306', os: 'windows', ver: '8.5', exporter: '10.0.0.9:9308' }
-        ],
+        // 共 35 条：默认每页 30 条，这样可以测到分页。前 2 条是语义化的固定数据
+        all_list: SAMPLE.map(row => ({ ...row })),
         vendor_list: ['v1', 'v2'], account_list: ['a1', 'a2'], region_list: ['r1'], group_list: ['g1']
       })
     }),
@@ -53,7 +71,7 @@ const { calls, exported, stubApi } = vi.hoisted(() => {
       return Promise.resolve({ data: '删除成功！' })
     })
   })
-  return { calls, exported, stubApi }
+  return { calls, exported, stubApi, SAMPLE }
 })
 
 const PAGES = {
@@ -146,19 +164,104 @@ describe('自建资源管理页面：重构前的行为基线', () => {
     }
   })
 
+  it('初始加载：请求全量数据，按每页 30 条分页，显示总数', async() => {
+    for (const dir of Object.keys(PAGES)) {
+      calls.length = 0
+      const wrapper = await mountPage(dir)
+      expect(calls.map(c => c.slice(0, 2))).toEqual([['getAllInfo', PAGES[dir]]], `${dir}: 初始只应请求一次全量数据`)
+      expect(wrapper.vm.pall_list).toHaveLength(35)
+      expect(wrapper.vm.all_list).toHaveLength(30, `${dir}: 第一页 30 条`)
+      expect(wrapper.vm.total).toBe(35)
+      expect(wrapper.vm.listQuery.page).toBe(1)
+      expect(wrapper.vm.listQuery.limit).toBe(30)
+      await unmountPage(wrapper)
+    }
+  })
+
+  it('翻页：按每页条数切片', async() => {
+    const wrapper = await mountPage('node-exporter')
+    // 切片规则：第 n 页（从 1 开始）、每页 limit 条 → 全量数据的 [(n-1)*limit, n*limit)
+    wrapper.vm.listQuery.page = 2
+    wrapper.vm.handleFilter()
+    expect(wrapper.vm.all_list.map(r => r.name)).toEqual(SAMPLE.slice(30, 60).map(r => r.name))
+    expect(wrapper.vm.all_list).toHaveLength(5, '第二页是剩下的 5 条')
+    expect(wrapper.vm.total).toBe(35)
+    for (const [limit, page] of [[10, 3], [10, 4], [7, 5], [100, 1], [30, 2]]) {
+      wrapper.vm.listQuery.limit = limit
+      wrapper.vm.listQuery.page = page
+      wrapper.vm.handleFilter()
+      expect(wrapper.vm.all_list.map(r => r.name), `每页 ${limit} 条第 ${page} 页`)
+        .toEqual(SAMPLE.slice((page - 1) * limit, page * limit).map(r => r.name))
+    }
+    await unmountPage(wrapper)
+  })
+
   it('按名称或实例做关键字筛选（不区分大小写）', async() => {
     for (const dir of Object.keys(PAGES)) {
-      const Component = await load(dir)
       const wrapper = await mountPage(dir)
-      expect(wrapper.vm.filteredList.length).toBe(2)
+      // 关键字为空：显示当前页的全部行
+      expect(wrapper.vm.filteredList).toHaveLength(30)
       wrapper.vm.iname = 'WEB'
       expect(wrapper.vm.filteredList.map(r => r.name)).toEqual(['web-01'])
       wrapper.vm.iname = '3306'
       expect(wrapper.vm.filteredList.map(r => r.name)).toEqual(['db-02'])
+      // 关键字在名称或实例里都算；只按名称、实例两个字段匹配
+      wrapper.vm.iname = '10.0.0.5'
+      expect(wrapper.vm.filteredList.map(r => r.name)).toEqual(['host-05'])
+      wrapper.vm.iname = 'v1'
+      expect(wrapper.vm.filteredList).toEqual([], '机房/公司等字段不参与筛选')
+      // 没有匹配的行
+      wrapper.vm.iname = 'no-such-thing'
+      expect(wrapper.vm.filteredList).toEqual([])
       wrapper.vm.iname = ''
-      expect(wrapper.vm.filteredList.length).toBe(2)
+      expect(wrapper.vm.filteredList).toHaveLength(30)
       await unmountPage(wrapper)
     }
+  })
+
+  it('输入关键字时：显示全部数据（不分页）并隐藏分页器；清空后恢复分页', async() => {
+    for (const dir of Object.keys(PAGES)) {
+      const wrapper = await mountPage(dir)
+      // 输入关键字：通过 @input 触发 inameFilter
+      wrapper.vm.iname = 'host'
+      wrapper.vm.inameFilter('host')
+      expect(wrapper.vm.all_list).toHaveLength(35, `${dir}: 关键字非空时 all_list 是全量数据`)
+      expect(wrapper.vm.total).toBe(0, `${dir}: total 置 0，分页器（v-show="total>0"）隐藏`)
+      expect(wrapper.vm.filteredList).toHaveLength(33, `${dir}: 33 条名称含 host`)
+      // 清空关键字：回到分页
+      wrapper.vm.iname = ''
+      wrapper.vm.inameFilter('')
+      expect(wrapper.vm.all_list).toHaveLength(30)
+      expect(wrapper.vm.total).toBe(35)
+      await unmountPage(wrapper)
+    }
+  })
+
+  it('筛选下拉变化：带条件请求列表、重置到第 1 页、更新各下拉的选项', async() => {
+    const wrapper = await mountPage('node-exporter')
+    calls.length = 0
+    // 列表里只有 v2 的那一行是 a2
+    wrapper.vm.listQuery.account = 'a2'
+    await settle()
+    expect(calls.map(c => c.slice(0, 2))).toEqual([['getAllList', 'selfnode']])
+    expect(calls[0].slice(2)).toEqual(['', 'a2', '', ''])
+    expect(wrapper.vm.all_list.map(r => r.name)).toEqual(['db-02'])
+    expect(wrapper.vm.vendor_list).toEqual(['v2'], '机房/公司的下拉选项只剩当前结果里出现的')
+    expect(wrapper.vm.listQuery.page).toBe(1)
+    // 清空条件：再次请求（参数为空字符串），恢复 35 条
+    calls.length = 0
+    wrapper.vm.listQuery.account = ''
+    await settle()
+    expect(calls[0].slice(2)).toEqual(['', '', '', ''])
+    expect(wrapper.vm.total).toBe(35)
+    // 点「清空查询条件」按钮
+    wrapper.vm.listQuery.vendor = 'v1'
+    await settle()
+    wrapper.vm.handleReset()
+    expect(wrapper.vm.listQuery).toMatchObject({ vendor: '', account: '', region: '', group: '' })
+    await settle()
+    expect(wrapper.vm.total).toBe(35)
+    await unmountPage(wrapper)
   })
 
   // 按真实操作顺序：点「新增」→ 对话框出现 → 填写表单 → 点「确认」
@@ -263,12 +366,19 @@ describe('自建资源管理页面：重构前的行为基线', () => {
     wrapper.vm.handleDelete(row)
     await settle()
     expect(calls.find(c => c[0] === 'delService')[2]).toBe(row)
-    expect(wrapper.vm.all_list.map(r => r.name)).toEqual(['db-02'])
+    expect(wrapper.vm.all_list.map(r => r.name)).toEqual(SAMPLE.slice(1, 30).map(r => r.name), '只从当前页里移除这一行')
+    expect(wrapper.vm.total).toBe(35, '总数（基于 pall_list）不随前端删除而变')
 
-    wrapper.vm.handleSelectionChange([wrapper.vm.all_list[0]])
+    // 批量删除选中第 1 页剩下的全部行
+    const rest = [...wrapper.vm.all_list]
+    wrapper.vm.handleSelectionChange(rest)
+    calls.length = 0
     wrapper.vm.handleDelAll()
     await settle()
     expect(wrapper.vm.all_list).toEqual([])
+    expect(calls.filter(c => c[0] === 'delService')).toHaveLength(rest.length, '每一行调用一次删除接口')
+    // 既有行为：批量删除只从当前页的列表里移除行，不会重算 total（total 基于 pall_list，要等重新拉取数据才更新）
+    expect(wrapper.vm.total).toBe(35)
     await unmountPage(wrapper)
   })
 
