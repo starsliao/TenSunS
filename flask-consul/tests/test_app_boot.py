@@ -42,6 +42,17 @@ def boot(kv_data=None, consul_ok=True):
     store = dict(kv_data or {})
     writes = []
 
+    # 每次启动都从干净的解释器状态开始。
+    #
+    # units / views 是没有 __init__.py 的命名空间包。别的测试文件（如 test_ttl_cache）可能已经
+    # import 过 units.ttl_cache，于是 units 包对象早就存在于 sys.modules 里。应用启动时，
+    # manager.py 导入的子模块会作为属性绑定到这个包对象上；load_module 的恢复函数只移除
+    # sys.modules 里的子模块，包对象本身带着这些属性留了下来。
+    # 下一次启动时 `from units import token_auth` 先看包对象的属性，直接拿到上一次的旧模块，
+    # 既不再导入、也不经过桩——表现为 KeyError: 'units.token_auth' 或个别模块没有被导入。
+    # 所以启动前把已有的项目模块（连同 units、views 这两个包对象）整体取出，结束时再放回。
+    parked = _park_project_modules()
+
     fake_kv = types.ModuleType('units.consul_kv')
     fake_kv.get_value = lambda path: store.get(path, {})
     fake_kv.get_kv_dict = lambda path: {k: v for k, v in store.items() if k.startswith(path)}
@@ -84,8 +95,27 @@ def boot(kv_data=None, consul_ok=True):
     def restore_all():
         restore_wsgi()
         restore_sdk()
+        _unpark_project_modules(parked)
 
     return wsgi, writes, restore_all
+
+
+def _project_module_names():
+    """sys.modules 里属于本项目的模块：units / views 及其子模块，以及顶层的 config、manager、wsgi、myaes。"""
+    tops = ('units', 'views')
+    singles = ('config', 'manager', 'wsgi', 'myaes', 'consul_kv')
+    return [name for name in list(sys.modules)
+            if name in singles or any(name == top or name.startswith(top + '.') for top in tops)]
+
+
+def _park_project_modules():
+    """把此刻已在 sys.modules 里的项目模块取出来，返回 {模块名: 模块} 供恢复时放回。"""
+    return {name: sys.modules.pop(name) for name in _project_module_names()}
+
+
+def _unpark_project_modules(parked):
+    """把 _park_project_modules 取走的模块放回 sys.modules，以别的测试加载时的样子为准。"""
+    sys.modules.update(parked)
 
 
 class AppBootTest(unittest.TestCase):
@@ -94,6 +124,17 @@ class AppBootTest(unittest.TestCase):
         wsgi, writes, restore = boot(**kwargs)
         self.addCleanup(restore)
         return wsgi, writes
+
+    @staticmethod
+    def _auth(client):
+        """登录后返回受保护接口要带的请求头。
+
+        登录接口返回的 data.token 本身就带 "Bearer " 前缀，前端把它原样放进 Authorization 头
+        （见 vue-consul/src/utils/request-ops.js），这里保持同样的用法：不要再加一次前缀。
+        """
+        response = client.post('/api/user/login', json={'username': 'admin', 'password': 'pw'})
+        assert response.get_json()['code'] == 20000, response.get_data(as_text=True)[:300]
+        return {'Authorization': response.get_json()['data']['token']}
 
     def test_app_boots(self):
         """整个应用能加载完成：全部模块都能导入、全部蓝图都已注册、调度器已启动。"""
@@ -143,19 +184,33 @@ class AppBootTest(unittest.TestCase):
         response = client.post('/api/user/login', json={'username': 'admin', 'password': 'pw'})
         self.assertEqual(response.get_json()['code'], 20000, response.get_data(as_text=True)[:300])
         token = response.get_json()['data']['token']
+        self.assertTrue(token.startswith('Bearer '), '登录接口返回的 token 应带 Bearer 前缀（前端原样放进请求头）')
 
-        info = client.get('/api/user/info', headers={'Authorization': f'Bearer {token}'})
+        # 与前端一致：把接口返回的 token 原样放进 Authorization 头
+        info = client.get('/api/user/info', headers={'Authorization': token})
         self.assertEqual(info.get_json()['code'], 20000, info.get_data(as_text=True)[:300])
         self.assertEqual(info.get_json()['data']['name'], 'admin')
 
+        # 再加一层前缀是不对的：应被拒绝
+        twice = client.get('/api/user/info', headers={'Authorization': f'Bearer {token}'})
+        self.assertEqual(twice.get_json()['code'], 50000)
+
     def test_scheduler_starts_with_existing_jobs(self):
-        """Consul 里已有定时任务的环境：任务清单被读入配置，供调度器注册。"""
+        """Consul 里已有定时任务的环境：任务清单被读入配置，调度器里的任务函数能被解析。
+
+        任务函数是以字符串登记的（"__main__:alicloud.ecs"）。用 gunicorn 启动时 __main__ 是
+        gunicorn 自己的入口，按字面解析会找不到 alicloud；views/jobs.py 会把它翻译成真实的模块。
+        """
         job = {'id': 'alicloud/prod/ecs/cn-hangzhou', 'func': '__main__:alicloud.ecs',
                'args': ['prod', 'cn-hangzhou', False], 'minutes': 10,
                'trigger': 'interval', 'replace_existing': True}
         wsgi, _ = self._boot(kv_data={f'ConsulManager/jobs/{job["id"]}': job})
         self.assertTrue(wsgi.scheduler_enabled)
-        self.assertEqual(wsgi.app.config['JOBS'], [job])
+        self.assertEqual(list(wsgi.app.config['JOBS']), [job], '任务清单应被读入配置（供调度器注册）')
+        registered = wsgi._scheduler.get_jobs()
+        self.assertEqual([j.id for j in registered], [job['id']], '已保存的任务应在重启后被恢复')
+        self.assertTrue(callable(registered[0].func), '任务函数必须被解析成可调用对象')
+        self.assertEqual(registered[0].func.__module__, 'units.cloud.alicloud')
 
     def test_read_only_job_list_works(self):
         """任务列表接口：数据来自 Consul，调度器在运行时正常返回。"""
@@ -163,18 +218,47 @@ class AppBootTest(unittest.TestCase):
         job = {'id': job_id, 'func': '__main__:alicloud.ecs', 'args': ['prod', 'cn-hangzhou', False],
                'minutes': 10, 'trigger': 'interval', 'replace_existing': True}
         wsgi, _ = self._boot(kv_data={f'ConsulManager/jobs/{job_id}': job})
-        response = wsgi.app.test_client().get('/api/jobs', query_string={
-            'query_dict': '{"vendor":"","account":"","itype":""}'})
+        client = wsgi.app.test_client()
+        response = client.get('/api/jobs', query_string={
+            'query_dict': '{"vendor":"","account":"","itype":""}'}, headers=self._auth(client))
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:300])
         data = response.get_json()
         self.assertEqual(data['code'], 20000, data)
         self.assertEqual([i['jobid'] for i in data['all_jobs']], [job_id])
 
+    def test_add_job_resolves_main_module_reference(self):
+        """新增任务时登记的函数引用 "__main__:厂商.函数" 能被解析，不依赖应用是怎么启动的。
+
+        线上第一次接入云厂商时，这个接口返回 500：
+            AttributeError: module '__main__' has no attribute 'tencent_cloud'
+        """
+        wsgi, _ = self._boot()
+        jobs = sys.modules['views.jobs']
+        scheduler = wsgi._scheduler
+        # (登记时用的引用, 函数真正所在的模块, 该函数的位置参数个数)
+        cases = [('__main__:tencent_cloud.group', 'units.cloud.tencent_cloud', 1),
+                 ('__main__:alicloud.ecs', 'units.cloud.alicloud', 3),
+                 ('__main__:avd_list.get_avd', 'units.avd.avd_list', 0),
+                 ('__main__:sync_jms.run', 'units.jms.sync_jms', 2)]
+        for ref, module, argc in cases:
+            job_id = 'probe/' + ref.replace(':', '_').replace('.', '_')
+            scheduler.add_job(id=job_id, func=ref, args=['x'] * argc, trigger='interval', minutes=60,
+                              replace_existing=True)
+            func = scheduler.get_job(job_id).func
+            self.assertTrue(callable(func), ref)
+            self.assertEqual(func.__module__, module, ref)
+            scheduler.remove_job(job_id)
+        # 无法识别的名字、非 __main__ 的引用、非字符串都原样返回
+        self.assertEqual(jobs.resolve_job_func('some.module:fn'), 'some.module:fn')
+        self.assertEqual(jobs.resolve_job_func('__main__:unknown.fn'), '__main__:unknown.fn')
+        sentinel = object()
+        self.assertIs(jobs.resolve_job_func(sentinel), sentinel)
+
     def test_ldap_config_endpoint_works(self):
         """LDAP 配置接口（views/ldap.py，就是这次启动失败的模块）。全新环境下返回默认值。"""
         wsgi, _ = self._boot()
-        token = sys.modules['units.token_auth'].generate_token('admin')
-        response = wsgi.app.test_client().get('/api/ldap/config', headers={'X-Token': token})
+        client = wsgi.app.test_client()
+        response = client.get('/api/ldap/config', headers=self._auth(client))
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True)[:300])
         self.assertEqual(response.get_json()['code'], 20000)
         self.assertEqual(response.get_json()['ldap_info'], {'port': '389', 'allow': '*'})

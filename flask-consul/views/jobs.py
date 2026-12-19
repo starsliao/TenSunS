@@ -1,3 +1,5 @@
+import re
+
 from flask import Blueprint
 from flask_restful import reqparse, Resource, Api
 from flask_apscheduler import APScheduler
@@ -12,9 +14,56 @@ parser.add_argument('job_id',type=str)
 parser.add_argument('job_dict',type=dict)
 parser.add_argument('query_dict',type=str)
 
+# 定时任务的函数是以字符串形式登记并保存到 Consul 的，例如 "__main__:tencent_cloud.group"。
+# APScheduler 解析它时是按「模块名:属性」去 import 的，所以 "__main__:" 的含义取决于
+# 用哪个文件作为主模块启动：用 python manager.py 启动时，manager.py 就是 __main__，
+# 它顶层 import 过的云厂商模块都能找到；而用 gunicorn 加载 wsgi:app 启动时，
+# __main__ 是 gunicorn 自己的入口，没有这些名字，解析会报
+# "module '__main__' has no attribute 'tencent_cloud'"，新增任务返回 500，重启后已保存的任务也恢复不了。
+#
+# 这里在任务交给 APScheduler 之前，把 "__main__:名字.函数" 翻译成函数真正所在的模块。
+# 保存到 Consul 的 func 字段保持原样（仍是 "__main__:..."），与旧数据和 python manager.py 的启动方式兼容。
+_JOB_FUNC_PREFIX = re.compile(r'^__main__:([A-Za-z_][A-Za-z0-9_]*)\.')
+_JOB_MODULES = {
+    # 云厂商模块：units/cloud/<vendor>.py，vendor 与 config.vendors 里的键一致
+    'alicloud': 'units.cloud.alicloud',
+    'tencent_cloud': 'units.cloud.tencent_cloud',
+    'huaweicloud': 'units.cloud.huaweicloud',
+    'awscloud': 'units.cloud.awscloud',
+    'azurecloud': 'units.cloud.azurecloud',
+    # 其它定时任务
+    'avd_list': 'units.avd.avd_list',
+    'sync_jms': 'units.jms.sync_jms',
+}
+
+
+def resolve_job_func(func):
+    """把任务函数的字符串引用转换成不依赖启动方式的形式。非字符串或无法识别的引用原样返回。
+
+    APScheduler 的引用格式是 "模块:属性"，例如 "units.cloud.alicloud:ecs"。
+    """
+    if not isinstance(func, str):
+        return func
+    match = _JOB_FUNC_PREFIX.match(func)
+    if not match:
+        return func
+    module = _JOB_MODULES.get(match.group(1))
+    if module is None:
+        return func
+    # match.group(0) 是 "__main__:alicloud." 这一段，后面剩下的是 "ecs" 这样的函数名
+    return f'{module}:{func[match.end():]}'
+
+
+class TenSunSScheduler(APScheduler):
+    """APScheduler 的薄封装：登记任务时修正函数引用，见 resolve_job_func 的说明。"""
+
+    def add_job(self, id, func, **kwargs):
+        return super().add_job(id, resolve_job_func(func), **kwargs)
+
+
 def init():
     global Scheduler
-    Scheduler = APScheduler()
+    Scheduler = TenSunSScheduler()
     return Scheduler
 
 # 本进程的调度器是否真正在运行。
