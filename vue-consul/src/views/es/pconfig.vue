@@ -60,6 +60,10 @@ export default {
       })
     },
     fetchEsConfig() {
+      if (!this.services.length) {
+        this.$message.warning('请先选择需要生成配置的服务')
+        return
+      }
       this.listLoading = true
       this.services_dict.services_list = this.services
       this.services_dict.sd_type = this.sd_type

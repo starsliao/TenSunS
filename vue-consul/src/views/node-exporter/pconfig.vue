@@ -65,6 +65,15 @@ export default {
       })
     },
     fetchEcsConfig() {
+      if (!this.services.length) {
+        this.$message.warning('请先选择需要生成配置的服务')
+        return
+      }
+      // 配置是按系统类型生成的（每个系统一个 job），不选会得到空配置
+      if (!this.ostype.length) {
+        this.$message.warning('请先选择系统类型（linux / windows）')
+        return
+      }
       this.listLoading = true
       this.services_dict.services_list = this.services
       this.services_dict.ostype_list = this.ostype
