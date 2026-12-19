@@ -54,8 +54,8 @@
       <el-table-column prop="os" label="系统" sortable align="center" width="100" />
       <el-table-column prop="cpu" label="CPU" sortable align="center" width="80" />
       <el-table-column prop="mem" label="内存" sortable align="center" width="80" />
-      <el-table-column prop="exp" label="到期日" sortable align="center" width="120" />
-      <el-table-column prop="iid" label="实例ID" sortable align="center" />
+      <el-table-column prop="exp" label="到期日" sortable align="center" min-width="120" class-name="col-date" />
+      <el-table-column prop="iid" label="实例ID" sortable align="center" min-width="130" show-overflow-tooltip />
       <el-table-column label="操作" align="center" width="120" class-name="small-padding fixed-width">
         <template #default="{row}">
           <el-button type="primary" size="small" @click="handleUpdate(row.iid)">

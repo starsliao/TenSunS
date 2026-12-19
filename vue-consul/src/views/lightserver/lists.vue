@@ -50,7 +50,7 @@
       <el-table-column type="index" align="center" />
       <el-table-column prop="group" label="分组" sortable align="center" width="150" show-overflow-tooltip />
       <el-table-column prop="name" label="名称" sortable align="center" width="180" show-overflow-tooltip />
-      <el-table-column prop="instance" label="实例" sortable align="center">
+      <el-table-column prop="instance" label="实例" sortable align="center" min-width="180" class-name="col-instance">
         <template #default="{row}">
           <span style="font-weight:bold">{{ row.instance }} </span>
           <el-tooltip style="diaplay:inline" effect="dark" placement="top">
@@ -66,7 +66,7 @@
       <el-table-column prop="cpu" label="CPU" sortable align="center" width="100" show-overflow-tooltip />
       <el-table-column prop="mem" label="内存" sortable align="center" width="90" />
       <el-table-column prop="statustext" label="状态" sortable align="center" width="90" />
-      <el-table-column prop="exp" label="到期日" sortable align="center" width="95" />
+      <el-table-column prop="exp" label="到期日" sortable align="center" min-width="120" class-name="col-date" />
       <el-table-column prop="iid" label="实例ID" sortable align="center" width="150" show-overflow-tooltip />
       <el-table-column label="操作" align="center" width="120" class-name="small-padding fixed-width">
         <template #default="{row}">

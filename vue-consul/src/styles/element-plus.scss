@@ -17,3 +17,19 @@
     transition: all .5s;
   }
 }
+
+// 资源列表页的表格。
+// 实例地址（如 es-6mohncww.tencentelasticsearch.com:9200）和到期日（2026-12-22）都在一行里显示：
+// 列多、屏幕窄时让表格横向滚动，而不是把内容折成很多行。
+// 「到期日」列声明的宽度（95）放不下 10 个字符的日期，会折成两行。
+// 这两个类通过 <el-table-column class-name="..."> 加在列的单元格（td / th）上。
+.el-table {
+  td.col-instance,
+  td.col-date,
+  th.col-instance,
+  th.col-date {
+    .cell {
+      white-space: nowrap;
+    }
+  }
+}
