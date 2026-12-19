@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后羿 TenSunS · 基于 Consul 的运维平台</title>
+<meta name="description" content="后羿 TenSunS（原 ConsulManager）：基于 Consul 的运维平台。更优雅的 Consul 管理 UI，多云与自建资源同步到 Prometheus / JumpServer，Blackbox 站点监控维护，漏洞通知与资源到期告警。">
+<link rel="icon" href="assets/icon.png">
+<style>
+  /* ── 基础 ───────────────────────────────────────────── */
+  :root {
+    --bg: #0b0e1a;
+    --bg-soft: #121729;
+    --card: #151b30;
+    --line: #26304d;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --faint: #7b8494;
+    --accent: #34d399;
+    --accent-text: #6ee7b7;
+    --accent-2: #67e8f9;
+    --radius: 14px;
+    --max: 1120px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--font); font-size: 16px; line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent-text); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  img { max-width: 100%; display: block; }
+  code { font-family: var(--mono); font-size: 0.9em; background: #1c2340; padding: 0.12em 0.4em; border-radius: 5px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+  section { padding: 84px 0; }
+  h1, h2, h3 { line-height: 1.3; margin: 0; font-weight: 700; }
+  h2 { font-size: 30px; }
+  h3 { font-size: 18px; }
+  .lead { color: var(--muted); font-size: 17px; max-width: 720px; margin: 14px 0 0; }
+  .eyebrow { color: var(--accent-text); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; }
+  .center { text-align: center; }
+  .center .lead { margin-left: auto; margin-right: auto; }
+
+  /* ── 导航 ───────────────────────────────────────────── */
+  nav {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 14, 26, 0.82); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; font-size: 17px; }
+  .brand:hover { text-decoration: none; }
+  .brand img { width: 30px; height: 30px; }
+  .brand small { color: var(--faint); font-weight: 400; font-size: 13px; margin-left: 4px; }
+  nav ul { display: flex; gap: 22px; list-style: none; margin: 0 0 0 auto; padding: 0; }
+  nav ul a { color: var(--muted); font-size: 14px; }
+  nav ul a:hover { color: var(--text); text-decoration: none; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px; border-radius: 10px; font-weight: 600; font-size: 15px;
+    border: 1px solid transparent; transition: transform .15s, background .15s, border-color .15s;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn-primary { background: var(--accent); color: #04231a; }
+  .btn-primary:hover { background: #46e2a6; }
+  .btn-ghost { border-color: var(--line); color: var(--text); background: transparent; }
+  .btn-ghost:hover { border-color: var(--faint); background: rgba(255,255,255,0.04); }
+  .btn-sm { padding: 7px 14px; font-size: 14px; }
+
+  /* ── 首屏 ───────────────────────────────────────────── */
+  .hero {
+    position: relative; overflow: hidden;
+    border-bottom: 1px solid var(--line);
+    min-height: calc(100vh - 60px);              /* 减去导航栏高度：首屏正好占满一屏 */
+    min-height: calc(100svh - 60px);
+    display: flex; align-items: center;          /* 内容垂直居中 */
+  }
+  .hero-bg {
+    position: absolute; inset: 0;
+    background: url("assets/login-bg.jpg") center / cover no-repeat;
+  }
+  /* 背景是项目自带的登录页星空图。整体压暗、上下各加一层渐变，让文字可读并与相邻区块衔接 */
+  .hero-bg::after {
+    content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(180deg, rgba(11,14,26,0.75) 0%, rgba(11,14,26,0.45) 45%, rgba(11,14,26,0.92) 100%),
+      radial-gradient(ellipse 70% 60% at 50% 50%, rgba(11,14,26,0.5) 0%, rgba(11,14,26,0.1) 100%);
+  }
+  .hero-inner { position: relative; padding: 56px 24px; text-align: center; max-width: 860px; margin: 0 auto; }
+  .hero-logo { width: 104px; height: 104px; margin: 0 auto 20px; }
+  .hero-inner { text-shadow: 0 1px 12px rgba(11, 14, 26, 0.9), 0 0 2px rgba(11, 14, 26, 0.8); }
+  .hero .btn { text-shadow: none; }
+  .hero h1 { font-size: 46px; letter-spacing: 0.01em; }
+  .hero h1 span { color: var(--accent-text); }
+  .hero .tagline { font-size: 19px; color: var(--text); margin: 14px 0 0; }
+  .hero .desc { color: #c9cfdb; font-size: 16.5px; max-width: 720px; margin: 16px auto 0; text-align: center; }
+  .hero-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
+  .hero-meta { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; margin-top: 30px; color: var(--faint); font-size: 14px; }
+  .hero-meta a { color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,0.03); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(52,211,153,0.15); }
+
+  /* ── 架构图 ─────────────────────────────────────────── */
+  .arch { display: flex; justify-content: center; }
+  .arch img { width: 100%; max-width: 980px; border-radius: var(--radius); }
+
+  /* ── 功能卡片 ───────────────────────────────────────── */
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 44px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 26px 26px 24px; transition: border-color .2s, transform .2s;
+  }
+  .card:hover { border-color: #3a4a75; transform: translateY(-2px); }
+  .card .ico {
+    width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center;
+    background: rgba(52, 211, 153, 0.12); color: var(--accent-text); margin-bottom: 16px;
+  }
+  .card .ico svg { width: 22px; height: 22px; }
+  .card h3 { margin-bottom: 8px; }
+  .card p { color: var(--muted); margin: 0; font-size: 15px; }
+  .card ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+  .card li { margin: 4px 0; }
+  .card li::marker { color: var(--accent); }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent-2); background: rgba(103,232,249,0.1); border: 1px solid rgba(103,232,249,0.25); padding: 1px 9px; border-radius: 999px; vertical-align: middle; margin-left: 8px; }
+
+  /* ── 界面展示 ───────────────────────────────────────── */
+  .shots { display: grid; gap: 76px; margin-top: 48px; }
+  .shot { display: grid; gap: 20px; }
+  .shot-text h3 { font-size: 22px; }
+  .shot-text p { color: var(--muted); margin: 8px 0 0; max-width: 760px; }
+  .frame {
+    position: relative; border-radius: var(--radius); padding: 10px;
+    background: linear-gradient(180deg, #1b2238, #121729);
+    border: 1px solid var(--line);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+  /* 窗口顶部的三个圆点：示意这是一个浏览器窗口 */
+  .frame::before {
+    content: ""; position: absolute; top: 17px; left: 20px; width: 9px; height: 9px; border-radius: 50%;
+    background: #2f3a5e; box-shadow: 15px 0 0 #2f3a5e, 30px 0 0 #2f3a5e;
+  }
+  .frame img { width: 100%; height: auto; border-radius: 8px; display: block; }
+  .frame { padding-top: 32px; }
+
+  /* ── 快速开始 ───────────────────────────────────────── */
+  .quick { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 36px; margin-top: 44px; align-items: start; }
+  .terminal {
+    background: #0a0d18; border: 1px solid var(--line); border-radius: var(--radius);
+    overflow: hidden; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+  }
+  .terminal-bar { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid var(--line); background: #0f1424; }
+  .terminal-bar i { width: 11px; height: 11px; border-radius: 50%; background: #2a3352; }
+  .terminal-bar span { margin-left: 8px; color: var(--faint); font-size: 12px; font-family: var(--mono); }
+  .terminal pre { margin: 0; padding: 18px 18px 20px; font-family: var(--mono); font-size: 13.5px; line-height: 1.85; color: #c9d1e0; overflow-x: auto; }
+  .terminal .c { color: var(--faint); }
+  .terminal .p { color: var(--accent-text); }
+  .steps { display: grid; gap: 16px; }
+  .step { display: grid; grid-template-columns: 34px 1fr; gap: 14px; }
+  .step b {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(52,211,153,0.12); color: var(--accent-text); font-weight: 700; font-size: 15px;
+  }
+  .step h3 { font-size: 16px; }
+  .step p { color: var(--muted); margin: 3px 0 0; font-size: 14.5px; }
+  .note { margin-top: 20px; padding: 14px 16px; border-left: 3px solid #fbbf24; background: rgba(251,191,36,0.07); border-radius: 0 10px 10px 0; color: #e5d9b0; font-size: 14px; }
+  .note a { color: #fde68a; }
+
+  /* ── 文档 ───────────────────────────────────────────── */
+  .docs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 36px; }
+  .docs a {
+    display: block; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--bg-soft); color: var(--text); font-size: 15px;
+  }
+  .docs a:hover { border-color: #3a4a75; text-decoration: none; background: var(--card); }
+  .docs a small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+
+  /* ── 页脚 ───────────────────────────────────────────── */
+  footer { border-top: 1px solid var(--line); padding: 40px 0 48px; color: var(--faint); font-size: 14px; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--muted); }
+
+  /* ── 响应式 ─────────────────────────────────────────── */
+  @media (max-width: 900px) {
+    section { padding: 60px 0; }
+    .hero h1 { font-size: 34px; }
+    .hero-inner { padding: 84px 20px 76px; }
+    .grid, .quick, .docs { grid-template-columns: 1fr; }
+    .shots { gap: 56px; }
+    nav ul { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/sl.png" alt="TenSunS">后羿 TenSunS <small>v1.3.0</small></a>
+    <ul>
+      <li><a href="#features">功能</a></li>
+      <li><a href="#screens">界面</a></li>
+      <li><a href="#quickstart">部署</a></li>
+      <li><a href="#docs">文档</a></li>
+      <li><a href="https://github.com/starsliao/TenSunS" target="_blank" rel="noopener">GitHub ↗</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="hero-inner">
+    <img class="hero-logo" src="assets/sl.png" alt="">
+    <h1>后羿 <span>TenSunS</span></h1>
+    <p class="tagline">基于 Consul 的运维平台，让云上与自建资源的监控接入只剩一次点击</p>
+    <p class="desc">
+      把阿里云、腾讯云、华为云、AWS 以及自建的主机、MySQL、Redis、Kafka、ES 自动同步到 Prometheus 与 JumpServer，
+      并在同一个页面上维护 Consul、Blackbox 站点监控、漏洞通知与资源到期告警。
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#quickstart">快速部署</a>
+      <a class="btn btn-ghost" href="https://github.com/starsliao/TenSunS" target="_blank" rel="noopener">在 GitHub 上查看</a>
+    </div>
+    <div class="hero-meta">
+      <span class="pill"><i class="dot"></i>v1.3.0 · Vue 3 + Flask 3</span>
+      <a href="https://github.com/starsliao/TenSunS" target="_blank" rel="noopener">1.6k+ Stars</a>
+      <a href="https://github.com/starsliao/TenSunS/network/members" target="_blank" rel="noopener">300+ Forks</a>
+      <span>WTFPL 开源协议</span>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section id="arch">
+  <div class="wrap center">
+    <div class="eyebrow">Architecture</div>
+    <h2>一条链路，把资源变成监控目标</h2>
+    <p class="lead">TenSunS 读取各云厂商的资源，注册到 Consul；Prometheus 通过 Consul 或 HTTP SD 自动发现这些目标，Grafana 直接出图。主机信息还能同步到 JumpServer，告警推送到群机器人。</p>
+    <div class="arch" style="margin-top:36px">
+      <img src="assets/arch.png" alt="架构图：云厂商 → TenSunS → Consul → Prometheus → Grafana，TenSunS 同时推送到 JumpServer 与通知群" width="1244" height="502">
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="eyebrow">Features</div>
+    <h2>四件事，一个页面</h2>
+    <p class="lead">从云资源同步、监控配置生成，到站点监控与告警通知，日常运维里零散的几件事集中在同一个界面里完成。</p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9A6 6 0 1 0 6 15.5"/><path d="M6 15.5A3.5 3.5 0 0 0 6.5 19H17.5"/></svg>
+        </div>
+        <h3>多云与自建资源同步</h3>
+        <p>定时读取云厂商的资源清单，连同分组、标签一起写入 Consul。</p>
+        <ul>
+          <li>阿里云、腾讯云、华为云、AWS 的 ECS / MySQL / Redis</li>
+          <li>阿里云、腾讯云、华为云的 Kafka、ES、轻量服务器</li>
+          <li>自建主机、MySQL、Redis、Kafka、ES 的增删改查与批量导入导出</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        </div>
+        <h3>Prometheus 自动发现 <span class="tag">HTTP SD</span></h3>
+        <p>页面上按需生成各资源的 JOB 配置、告警规则和 Grafana 看板，复制即可用。</p>
+        <ul>
+          <li>支持 Consul SD，也支持 HTTP SD（<code>http_sd_configs</code>）</li>
+          <li>HTTP SD 无需 Prometheus 直连 Consul</li>
+          <li>作为 Exporter 补充云 MySQL / Redis 的 CPU、内存等指标</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+        </div>
+        <h3>站点与接口监控</h3>
+        <p>在页面上维护 Blackbox 的监控目标，按公司、项目、环境分级管理。</p>
+        <ul>
+          <li>监控目标增删改查、批量导入导出，实时同步到 Consul</li>
+          <li>提供 Blackbox 配置、Prometheus 配置与告警规则</li>
+          <li>按分组字段展示的 Blackbox Grafana 看板</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        </div>
+        <h3>同步与通知</h3>
+        <p>把重复的录入工作交给定时任务，把该知道的事推到群里。</p>
+        <ul>
+          <li>云主机信息自动同步到 JumpServer</li>
+          <li>多云账户余额、资源到期日的阈值告警</li>
+          <li>高危漏洞采集，企微、钉钉、飞书群机器人通知</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="wrap">
+    <div class="eyebrow">Interface</div>
+    <h2>界面</h2>
+    <p class="lead">以下截图来自 v1.3.0，数据为演示数据。</p>
+
+    <div class="shots">
+      <div class="shot">
+        <div class="shot-text">
+          <h3>接入云厂商</h3>
+          <p>填一次密钥，选择区域与资源类型，之后按设定的间隔自动同步。每一行都是一个同步任务，显示上次同步时间、资源数量和下次运行时间，也可以立即同步一次。</p>
+        </div>
+        <div class="frame"><img src="assets/jobs.jpg" alt="接入云厂商页面：各云账号的同步任务列表" width="1600" height="538"></div>
+      </div>
+
+      <div class="shot">
+        <div class="shot-text">
+          <h3>生成 Prometheus 配置</h3>
+          <p>选择要接入的服务与系统类型，一键生成 JOB 配置。v1.3.0 新增 HTTP SD 方式（<code>http_sd_configs</code>），Prometheus 只需访问 TenSunS 的 <code>/api/sd/...</code> 接口就能发现全部目标，不需要直连 Consul。</p>
+        </div>
+        <div class="frame"><img src="assets/pconfig.jpg" alt="Prometheus 配置页面：生成的 HTTP SD JOB 配置" width="1600" height="681"></div>
+      </div>
+
+      <div class="shot">
+        <div class="shot-text">
+          <h3>站点监控管理</h3>
+          <p>站点与接口按公司部门、项目、环境分级，在页面上直接增删改查。保存即写入 Consul，Blackbox Exporter 马上就能按新的目标探测。</p>
+        </div>
+        <div class="frame"><img src="assets/blackbox.jpg" alt="站点管理页面：按公司、项目、环境分级的监控目标" width="1600" height="561"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="quickstart">
+  <div class="wrap">
+    <div class="eyebrow">Quick start</div>
+    <h2>三条命令跑起来</h2>
+    <p class="lead">服务器上装好 Docker（含 compose 插件）和 Git 即可。构建前后端镜像，并带一个单节点 Consul。</p>
+
+    <div class="quick">
+      <div class="terminal">
+        <div class="terminal-bar"><i></i><i></i><i></i><span>terminal</span></div>
+<pre><span class="c"># 1. 取得代码，填写两个必填项：CONSUL_TOKEN 与 ADMIN_PASSWD</span>
+<span class="p">git</span> clone https://github.com/starsliao/TenSunS.git <span class="p">&amp;&amp;</span> <span class="p">cd</span> TenSunS
+<span class="p">cp</span> .env.example .env  <span class="p">&amp;&amp;</span> vi .env
+
+<span class="c"># 2. 检查 .env，生成 Consul 的配置文件</span>
+<span class="p">./</span>deploy-init.sh
+
+<span class="c"># 3. 构建镜像并启动，访问 http://&lt;IP&gt;:1026</span>
+<span class="p">docker</span> compose up -d --build</pre>
+      </div>
+      <div>
+        <div class="steps">
+          <div class="step"><b>1</b><div><h3>克隆并配置</h3><p>把 <code>.env.example</code> 复制为 <code>.env</code>，填写 Consul 的管理令牌与 admin 登录密码。随机令牌的生成方法写在文件里。</p></div></div>
+          <div class="step"><b>2</b><div><h3>初始化</h3><p><code>deploy-init.sh</code> 检查配置是否填写完整，并由模板生成 Consul 的配置文件。</p></div></div>
+          <div class="step"><b>3</b><div><h3>构建并启动</h3><p>首次构建需要几分钟。启动完成后用 admin 账号登录，密码是 <code>.env</code> 里填的那一个。</p></div></div>
+        </div>
+        <div class="note">
+          从 v1.2.1 及更早的版本升级？安装方式和必填配置有变化，请先读 README 里的 <a href="https://github.com/starsliao/TenSunS#部署说明" target="_blank" rel="noopener">v1.3.0 升级须知</a>。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="docs">
+  <div class="wrap">
+    <div class="eyebrow">Docs</div>
+    <h2>文档与实践</h2>
+    <div class="docs">
+      <a href="https://github.com/starsliao/TenSunS#部署说明" target="_blank" rel="noopener">部署说明<small>从源码构建、配置项、升级须知</small></a>
+      <a href="https://github.com/starsliao/TenSunS/blob/main/docs/FAQ.md" target="_blank" rel="noopener">实践与 FAQ<small>安装和使用中的常见问题</small></a>
+      <a href="https://github.com/starsliao/TenSunS/blob/main/docs/Prometheus%20HTTP%20SD%E6%9C%8D%E5%8A%A1%E5%8F%91%E7%8E%B0.md" target="_blank" rel="noopener">Prometheus HTTP SD<small>无需直连 Consul 的服务发现</small></a>
+      <a href="https://github.com/starsliao/TenSunS/blob/main/docs/ECS%E4%B8%BB%E6%9C%BA%E7%9B%91%E6%8E%A7.md" target="_blank" rel="noopener">ECS 主机监控<small>把云主机接入 Prometheus</small></a>
+      <a href="https://github.com/starsliao/TenSunS/blob/main/docs/blackbox%E7%AB%99%E7%82%B9%E7%9B%91%E6%8E%A7.md" target="_blank" rel="noopener">Blackbox 站点监控<small>用 Consul 管理站点监控</small></a>
+      <a href="https://github.com/starsliao/TenSunS/tree/main/docs" target="_blank" rel="noopener">全部文档<small>JumpServer、云 MySQL / Redis / Kafka / ES 等</small></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>后羿 TenSunS（原 ConsulManager）· 采用 WTFPL 协议开源 · 由 <a href="https://StarsL.cn" target="_blank" rel="noopener">StarsL.cn</a> 维护</div>
+    <div><a href="https://github.com/starsliao/TenSunS" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/starsliao/TenSunS/releases" target="_blank" rel="noopener">Releases</a> · <a href="https://github.com/starsliao/TenSunS/issues" target="_blank" rel="noopener">Issues</a></div>
+  </div>
+</footer>
+
+</body>
+</html>
