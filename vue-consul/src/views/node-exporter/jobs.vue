@@ -43,7 +43,7 @@
 
     <el-table v-loading="listLoading" :data="joblist" :row-class-name="tableRowClassName" border fit
       highlight-current-row style="width: 100%;">
-      <el-table-column type="index" align="center" />
+      <el-table-column type="index" align="center" width="60" class-name="col-index" />
       <el-table-column prop="vendor" label="云厂商" sortable align="center" />
       <el-table-column prop="account" label="账户" sortable align="center" />
       <el-table-column prop="itype" label="资源" sortable align="center">
@@ -95,7 +95,7 @@
     <el-dialog title="查看组信息" v-model="entFormVisible" width="60%">
       <el-table v-loading="listLoading" :data="entlist" height="540" border fit highlight-current-row
         style="width: 100%;">
-        <el-table-column type="index" align="center" />
+        <el-table-column type="index" align="center" width="60" class-name="col-index" />
         <el-table-column prop="gid" label="组ID" sortable align="center" />
         <el-table-column prop="gname" label="名称" sortable align="center" />
       </el-table>

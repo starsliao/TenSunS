@@ -54,7 +54,7 @@
       highlight-current-row
       style="width: 100%;"
     >
-      <el-table-column type="index" align="center" />
+      <el-table-column type="index" align="center" width="60" class-name="col-index" />
       <el-table-column prop="group" label="分组" sortable align="center" width="150" show-overflow-tooltip />
       <el-table-column prop="name" label="名称" sortable align="center" width="180" show-overflow-tooltip />
       <el-table-column prop="instance" label="实例" sortable align="center" min-width="180" class-name="col-instance">
@@ -70,7 +70,7 @@
       </el-table-column>
       <el-table-column prop="exporter" label="Exporter" sortable align="center" width="140" show-overflow-tooltip />
       <el-table-column prop="ver" label="版本" sortable align="center" width="80" />
-      <el-table-column prop="bandwidth" label="带宽" sortable align="center" width="90" />
+      <el-table-column prop="bandwidth" label="带宽" sortable align="center" min-width="100" class-name="col-nowrap" />
       <el-table-column prop="disk" label="磁盘" sortable align="center" width="90" />
       <el-table-column prop="topicnum" label="Topic数" sortable align="center" width="90" />
       <el-table-column prop="exp" label="到期日" sortable align="center" min-width="120" class-name="col-date" />

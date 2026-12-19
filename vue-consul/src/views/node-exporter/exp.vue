@@ -74,7 +74,7 @@
       </template>
     </el-dialog>
     <el-table v-loading="listLoading" :data="exp_list" :default-sort="{ prop: 'EndTime', order: 'ascending' }" border fit highlight-current-row style="width: 100%;">
-      <el-table-column type="index" align="center" />
+      <el-table-column type="index" align="center" width="60" class-name="col-index" />
       <el-table-column prop="vendor" label="云厂商" sortable align="center" width="90" />
       <el-table-column prop="account" label="账号" sortable align="center" width="100" />
       <el-table-column prop="Region" label="区域" sortable align="center" width="100" show-overflow-tooltip />

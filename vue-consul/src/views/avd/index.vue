@@ -42,7 +42,7 @@
       </template>
     </el-dialog>
     <el-table v-loading="listLoading" :data="avd_list" :default-sort="{ prop: 'avd_time', order: 'descending' }" border fit highlight-current-row style="width: 100%;">
-      <el-table-column type="index" align="center" />
+      <el-table-column type="index" align="center" width="60" class-name="col-index" />
       <el-table-column prop="avd_id" label="AVD编号" sortable align="center" width="150" />
       <el-table-column prop="avd_name" label="漏洞名称" sortable align="center" show-overflow-tooltip>
         <template #default="{row}">

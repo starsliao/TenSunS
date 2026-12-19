@@ -47,7 +47,7 @@
       highlight-current-row
       style="width: 100%;"
     >
-      <el-table-column type="index" align="center" />
+      <el-table-column type="index" align="center" width="60" class-name="col-index" />
       <el-table-column prop="group" label="分组" sortable align="center" width="150" show-overflow-tooltip />
       <el-table-column prop="name" label="名称" sortable align="center" width="180" show-overflow-tooltip />
       <el-table-column prop="instance" label="实例" sortable align="center" min-width="170" class-name="col-instance">
