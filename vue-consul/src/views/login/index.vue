@@ -9,11 +9,13 @@
       <img :src="loginlogo" width="100" height="100"><br><br><br>
       <h1 style="font-size:40px" class="title">{{ logintitle }}</h1>
     </div>
+    <!--
+      图标放在 el-input 的 prefix / suffix 插槽里，由组件排在输入框内部。
+      原来是把图标和输入框写成两个并排的 inline-block；Element Plus 的表单项是 flex 布局，
+      这种写法会让图标被挤出输入框。
+    -->
     <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form" auto-complete="on" label-position="left" style="padding: 10px 100px 0;">
       <el-form-item prop="username">
-        <span class="svg-container">
-          <svg-icon icon-class="user" />
-        </span>
         <el-input
           v-model="loginForm.username"
           placeholder="用户名"
@@ -21,13 +23,16 @@
           type="text"
           tabindex="1"
           auto-complete="on"
-        />
+        >
+          <template #prefix>
+            <span class="input-icon">
+              <svg-icon icon-class="user" />
+            </span>
+          </template>
+        </el-input>
       </el-form-item>
 
       <el-form-item prop="password">
-        <span class="svg-container">
-          <svg-icon icon-class="password" />
-        </span>
         <el-input
           :key="passwordType"
           ref="password"
@@ -38,10 +43,18 @@
           tabindex="2"
           auto-complete="on"
           @keyup.enter="handleLogin"
-        />
-        <span class="show-pwd" @click="showPwd">
-          <svg-icon :icon-class="passwordType === 'password' ? 'eye' : 'eye-open'" />
-        </span>
+        >
+          <template #prefix>
+            <span class="input-icon">
+              <svg-icon icon-class="password" />
+            </span>
+          </template>
+          <template #suffix>
+            <span class="show-pwd" title="显示 / 隐藏密码" @click="showPwd">
+              <svg-icon :icon-class="passwordType === 'password' ? 'eye' : 'eye-open'" />
+            </span>
+          </template>
+        </el-input>
       </el-form-item>
       <!-- <el-checkbox v-model="loginForm.Ldapchecked" label="启动ldap验证" border class="ldap" /> -->
       <el-button :loading="loading" type="primary" round class="login-button" @click.prevent="handleLogin">登 录</el-button>
@@ -50,7 +63,8 @@
       <span style="font-size:12px" class="title">{{ VER }}</span>
     </div>
     <div class="footer">
-      <p style="width:100%"><center><el-link href="https://StarsL.cn" underline="never" target="_blank">Powered by StarsL.cn</el-link></center></p>
+      <!-- 原来用的是 <center> 标签：它已被 HTML 废弃，Vue 3 还会把它当成组件去解析（控制台报警告）。改为用样式居中 -->
+      <p class="footer-link"><el-link href="https://StarsL.cn" underline="never" target="_blank">Powered by StarsL.cn</el-link></p>
     </div>
   </div>
 </template>
@@ -187,6 +201,7 @@ export default {
 $bg:#283443;
 $light_gray:#fff;
 $cursor: #fff;
+$dark_gray:#889aa4;
 
 @supports (-webkit-mask: none) and (not (cater-color: $cursor)) {
   .login-container .el-input input {
@@ -196,10 +211,23 @@ $cursor: #fff;
 
 /* 重置 Element Plus 的部分默认样式 */
 .login-container {
+  // 输入框透明，透出页面背景。
+  // Element Plus 的 el-input 比原来多一层 .el-input__wrapper：白底和边框阴影都画在这一层上，
+  // 只把里面的 input 设成透明是不够的。
   .el-input {
-    display: inline-block;
+    // 保持 Element Plus 默认的 inline-flex：改成 block 时没有 suffix 图标的输入框会按内容收缩，
+    // 两个输入框的宽度就不一致了
+    display: inline-flex;
     height: 47px;
-    width: 85%;
+    width: 100%;
+
+    .el-input__wrapper {
+      background: transparent;
+      // Element Plus 用 box-shadow 画边框；聚焦时它会加深，这里一并去掉
+      box-shadow: none !important;
+      padding: 1px 11px;
+      height: 47px;
+    }
 
     input {
       background: transparent;
@@ -215,6 +243,24 @@ $cursor: #fff;
         box-shadow: 0 0 0px 1000px $bg inset !important;
         -webkit-text-fill-color: $cursor !important;
       }
+    }
+
+    input::placeholder {
+      color: rgba(255, 255, 255, 0.75);
+    }
+  }
+
+  // 输入框内的图标（用户 / 锁）：颜色与原设计一致
+  .input-icon {
+    display: inline-flex;
+    align-items: center;
+    color: $dark_gray;
+    font-size: 16px;
+
+    .svg-icon {
+      width: 1em;
+      height: 1em;
+      fill: currentColor;
     }
   }
 
@@ -236,6 +282,9 @@ $cursor: #fff;
     line-height: 33px;
     position: relative;
     font-size: 14px
+  }
+  .el-form-item__error {
+    color: #ffd0d0;
   }
 }
 </style>
@@ -282,14 +331,6 @@ $light_gray:#eee;
     }
   }
 
-  .svg-container {
-    padding: 6px 5px 6px 15px;
-    color: $dark_gray;
-    vertical-align: middle;
-    width: 30px;
-    display: inline-block;
-  }
-
   .title-container {
     position: relative;
 
@@ -309,15 +350,31 @@ $light_gray:#eee;
       padding:0px;
       margin:0px;
     }
+    .footer-link {
+      width: 100%;
+      text-align: center;
+    }
   }
+  // 显示 / 隐藏密码：在 el-input 的 suffix 插槽里，随输入框排版，不再绝对定位
   .show-pwd {
-    position: absolute;
-    right: 10px;
-    top: 7px;
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
     font-size: 16px;
     color: $dark_gray;
     cursor: pointer;
     user-select: none;
+    margin-left: 4px;
+
+    &:hover {
+      color: $light_gray;
+    }
+
+    .svg-icon {
+      width: 1em;
+      height: 1em;
+      fill: currentColor;
+    }
   }
 }
 </style>

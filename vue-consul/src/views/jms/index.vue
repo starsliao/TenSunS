@@ -19,9 +19,10 @@
     </el-tooltip>
     <el-button class="filter-item" type="primary" :icon="Edit" @click="handleCreate">接入JumpServer</el-button>
     <el-dialog v-model="dialogFormVisible" width="44%">
-      <template #title>
+      <!-- 自定义头部用 header 插槽（title 插槽已废弃）；titleId 绑到标题上，读屏软件才能识别对话框标题 -->
+      <template #header="{ titleId }">
         <div class="header-title">
-          <span style="font-size:16px;font-weight:bold;">接入JumpServer</span>&nbsp;&nbsp;
+          <span :id="titleId" style="font-size:16px;font-weight:bold;">接入JumpServer</span>&nbsp;&nbsp;
           <el-link type="primary"
             href="https://github.com/starsliao/TenSunS/blob/main/docs/%E5%A6%82%E4%BD%95%E6%8A%8A%E4%B8%BB%E6%9C%BA%E8%87%AA%E5%8A%A8%E5%90%8C%E6%AD%A5%E5%88%B0JumpServer.md"
             target="_blank" :icon="QuestionFilled">如何填写</el-link>
