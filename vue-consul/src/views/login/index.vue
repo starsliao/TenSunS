@@ -50,7 +50,7 @@
       <span style="font-size:12px" class="title">{{ VER }}</span>
     </div>
     <div class="footer">
-      <p style="width:100%"><center><el-link href="https://StarsL.cn" :underline="false" target="_blank">Powered by StarsL.cn</el-link></center></p>
+      <p style="width:100%"><center><el-link href="https://StarsL.cn" underline="never" target="_blank">Powered by StarsL.cn</el-link></center></p>
     </div>
   </div>
 </template>

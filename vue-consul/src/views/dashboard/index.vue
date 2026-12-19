@@ -5,7 +5,7 @@
         target="_blank">🏆TenSunS应用场景与使用帮助</el-link>
     </el-alert><br>
     <el-badge :value="1" class="mark">
-      <el-link :underline="false" type="primary" href="https://github.com/starsliao/TenSunS" target="_blank"
+      <el-link underline="never" type="primary" href="https://github.com/starsliao/TenSunS" target="_blank"
         class="dashboard-text">🚀StarsL.cn</el-link>
     </el-badge>
     <el-timeline>
@@ -19,7 +19,7 @@
       <el-timeline-item timestamp="2025/01/13" placement="top">
         <el-card>
           <h4>v1.2.0</h4>
-          <p>🚩DescribeDBInstancesAsCsv接口下线，使用新方式获取RDS基础信息(无限速)（🙇Thank you <el-link :underline="true" type="primary"
+          <p>🚩DescribeDBInstancesAsCsv接口下线，使用新方式获取RDS基础信息(无限速)（🙇Thank you <el-link underline="always" type="primary"
               href="https://github.com/ZZYhho" target="_blank">@ZZYhho</el-link>）</p>
           <p>修复腾讯云部分版本redis同步失败的问题。</p>
           <p>修复采集阿里云漏洞库失败的问题。</p>
@@ -36,7 +36,7 @@
       <el-timeline-item timestamp="2024/08/10" placement="top">
         <el-card>
           <h4>v1.1.0</h4>
-          <p>🚩增加接入AWS云的EC2、RDS、ElastiCache支持（🙇Thank you <el-link :underline="true" type="primary"
+          <p>🚩增加接入AWS云的EC2、RDS、ElastiCache支持（🙇Thank you <el-link underline="always" type="primary"
               href="https://github.com/406226161" target="_blank">@Yvan</el-link>）</p>
           <p>支持在jumpserver修改ssh端口号后同步不失效</p>
           <p>修复华为云企业项目禁用后更新资源失败的问题</p>
@@ -54,7 +54,7 @@
       <el-timeline-item timestamp="2023/10/10" placement="top">
         <el-card>
           <h4>v1.0.2</h4>
-          <p>💥严重：修复K8S部署consul无法持久化KV信息的bug<el-link :underline="false" type="primary"
+          <p>💥严重：修复K8S部署consul无法持久化KV信息的bug<el-link underline="never" type="primary"
               href="https://github.com/starsliao/TenSunS/tree/main/install/k8s" target="_blank">【查看明细】</el-link></p>
           <p>修复同步阿里云Redis实例报错"失败：'EndTime'"的bug</p>
           <p>修复采集RDS会采集到非MySql数据库的bug</p>
@@ -113,7 +113,7 @@
             <li>进入<strong>Consul管理-实例管理</strong>菜单，选择相应的服务组，全选删除所有的实例。</li>
             <li>再返回相应的实例管理页面，重新执行导入操作。</li>
           </ul>
-          <p><el-button type="success" size="small" :icon="Star" circle />优化：<el-link :underline="false"
+          <p><el-button type="success" size="small" :icon="Star" circle />优化：<el-link underline="never"
               type="primary" href="https://grafana.com/grafana/dashboards/17320-1-mysqld-exporter-dashboard/"
               target="_blank">Mysqld Exporter Grafana
               Dashboard</el-link>，兼容自建MySQL与云RDS，都能正常展示CPU、内存、磁盘等部分Mysqld_Exporter不提供的指标：</p>
@@ -160,7 +160,7 @@
         <el-card>
           <h4>v0.10.0</h4>
           <p><el-button type="primary" size="small" :icon="Star" circle />新增LDAP登录支持，感谢<el-link
-              :underline="false" type="primary" href="https://github.com/dbdocker"
+              underline="never" type="primary" href="https://github.com/dbdocker"
               target="_blank">@dbdocker</el-link>贡献代码！</p>
           <p>修复RDS资源使用率采集bug。</p>
           <p>修复新版JumpServer同步删除失败的bug。</p>
