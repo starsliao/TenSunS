@@ -88,6 +88,14 @@ services:
 ### 五、参考Grafana看板
 [GRAFANA：Mysqld Exporter Dashboard 22_11_01中文版](https://grafana.com/grafana/dashboards/17320)
 
+> **是否必须使用 Consul？**
+>
+> 不必使用 Consul。Prometheus 也可以通过 HTTP SD 发现监控目标，或通过 `static_configs` 静态指定目标。但如果只用 Prometheus 和 `mysqld_exporter` 做常规静态采集，导入看板 17320 后无法直接使用。
+>
+> 看板顶部的筛选变量和 MySQL 资源总览表依赖 TenSunS 的实例元数据。使用静态配置时，请在 `static_configs` 的 `labels` 中为每个实例补齐 `vendor`、`account`、`group`、`name`、`iid`、`region`、`cpu`、`mem`、`disk`、`exp` 和 `itype` 标签，或在 Grafana 中修改或移除依赖这些标签的模板变量和面板查询。
+>
+> `mysqld_exporter` 只提供 MySQL 数据库指标。CPU、内存和磁盘使用率来自 `TenSunS-MySQL` 任务通过 `/api/cloud_mysql_metrics/<vendor>/<account>/<region>` 采集的云监控指标（`mysql_cpu_util`、`mysql_mem_util`、`mysql_disk_util`），按实例 ID（`iid`）关联。仅使用 `mysqld_exporter` 时，即使补齐标签，使用率面板和总览表中对应的百分比列仍会显示无数据。
+
 ![mysql1](https://user-images.githubusercontent.com/3349611/199293017-ecd09b7d-4731-44f0-9cc8-eefdd59550a1.png)
 
 ![mysql2](https://user-images.githubusercontent.com/3349611/199293035-dd6a911c-838d-4f01-93d3-14bda375ee64.png)
