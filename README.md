@@ -67,52 +67,30 @@
 ## 💾部署说明
 
 #### ⚠️v1.3.0 起：从旧版本升级前必读
-v1.3.0 把前后端整体升级到了新的技术栈（Vue 3、Flask 3、Python 3.14），**镜像需要重新构建，不能用旧镜像直接升级**。升级前请注意：
+v1.3.0 把前后端整体升级到了新的技术栈（Vue 3、Flask 3、Python 3.14），**安装方式也变了：改为从源码构建**（见下面）。升级前请注意：
 
-1. **必填配置不再有默认值。** 旧版本不配置也能启动（`admin_passwd` 默认是 `123456`，`consul_token` 是一个内置的固定值）；v1.3.0 起 `consul_token`、`consul_url`、`admin_passwd` 三项**必须显式配置**，缺少或仍是占位符时后端容器会启动失败并退出，`docker logs flask-consul` 里会说明缺哪一项。
-2. **升级后需要重新登录一次**：登录凭证的格式变了（有效期仍是 8 小时），升级前已登录的浏览器会被送回登录页，用原来的账号密码登录即可。Consul 里的数据（云账号、同步任务、各类配置）格式没有变化，沿用原来的数据卷，升级后自动可用。
-3. **只提供 x86_64（amd64）**：v1.3.0 不再提供 ARM64 的镜像与安装方式，ARM 机器上暂时请继续使用 v1.2.1。
-4. **两种安装方式的版本可能不一致**，升级前先确认你用的是哪一种：
-   - **从源码构建**（下面第一种方式，仓库根目录的 `docker-compose.yml`）：构建出来的就是当前代码的版本。
-   - **拉取已发布的镜像**（下面第二、三种方式，即 `install/` 目录的脚本）：拉到的是维护者已发布的镜像，是否已有 v1.3.0 以 [Releases](https://github.com/starsliao/TenSunS/releases) 页面为准。
+1. **必填配置不再有默认值。** 旧版本不配置也能启动（`admin_passwd` 默认是 `123456`，`consul_token` 是一个内置的固定值）；v1.3.0 起 `consul_token`、`admin_passwd` 两项**必须显式配置**，缺少或仍是占位符时后端容器会启动失败并退出，`docker logs flask-consul` 里会说明缺哪一项。
+2. **升级后需要重新登录一次**：登录凭证的格式变了（有效期仍是 8 小时），升级前已登录的浏览器会被送回登录页，用原来的账号密码登录即可。
+3. **沿用原来的数据（需要手动处理两处）。** 云账号、同步任务、各类配置都存在 Consul 里，数据格式没有变化，但新旧部署方式有两点不同，升级时要对上：
 
-#### 🔨方式一：从源码构建并部署（仓库根目录的 docker-compose.yml）
-适用于已经拿到这份代码、想直接在本机或服务器上跑起来的情况：用仓库里的 Dockerfile 构建前后端镜像，并带一个单节点 Consul。
+   - **Consul 的管理令牌必须与旧版一致。** Consul 按令牌授权：把旧版 `consul/config/consul.hcl` 里 `initial_management` 的值，原样填到新部署的 `.env` 的 `CONSUL_TOKEN`。换了令牌，旧数据就读不出来了。
+   - **Consul 数据目录的挂载方式不同。** 旧版把数据放在 `/opt/tensuns/consul/data`（绑定挂载），新版默认用名为 `tensuns-consul-data` 的数据卷。要用旧数据，在新的 `docker-compose.yml` 里把 `consul-data:/consul/data` 改成 `/opt/tensuns/consul/data:/consul/data`。
+
+   升级前先备份整个 `consul` 目录。以上步骤是根据新旧配置文件整理的，建议先在一台测试机上演练一遍。
+4. **旧的一键安装脚本与 K8S 安装脚本已停止维护**，移到了 [`install-old/`](install-old) 目录，仅适用于 v1.2.1 及更早的版本。
+#### 🔨安装：从源码构建并部署
+用仓库里的 Dockerfile 构建前后端镜像，并带一个单节点 Consul。需要服务器上已安装 **docker**（含 compose 插件）与 **git**。
 ```bash
 git clone https://github.com/starsliao/TenSunS.git && cd TenSunS
 cp .env.example .env          # 然后编辑 .env，填写 CONSUL_TOKEN 与 ADMIN_PASSWD
 ./deploy-init.sh              # 检查 .env，并生成 Consul 的配置文件
 docker compose up -d --build  # 构建镜像并启动；访问 http://<IP>:1026
 ```
-- 更新代码后重新部署：`git pull && docker compose up -d --build`
-- 两个必填项的含义、随机密钥的生成方法、可选配置，都写在 [`.env.example`](.env.example) 里。
+- **版本更新**：`git pull && docker compose up -d --build`
+- 两个必填项的含义、随机密钥的生成方法、可选配置（基础镜像、pip 下载源、日志级别），都写在 [`.env.example`](.env.example) 里。
 - 连接已有的 Consul、更换端口或镜像，见 [`docker-compose.yml`](docker-compose.yml) 里的注释。
-- ⚠️这套服务与下面 `install/` 目录的安装脚本使用相同的容器名，两者**不要同时运行**。
-#### ♨方式二：使用已发布的镜像（docker-compose 一键安装脚本）
-拉取维护者已构建好的镜像启动，不需要在本机构建。**版本更新**只需在 `docker-compose.yaml` 所在目录执行 `docker-compose pull && docker-compose up -d`。
-- [`install/docker-compose/all_install.sh`](https://github.com/starsliao/TenSunS/blob/main/install/docker-compose/all_install.sh)（**推荐**）:
-  1. **前提**服务器需要先安装好**docker和docker-compose** (新版docker自带compose指令可以提供docker-compose的功能)
-  2. **一键安装**：`curl -s https://starsl.cn/static/img/all_install.sh|sudo bash`
-  3. 执行完成后注意检查输出是否有**异常信息**,如果有**iptables**相关的异常可能是docker引起的,可以重启docker(`systemctl restart docker`)后重试。
-  4. 运行该脚本后会使用docker-compose启动TenSunS和Consul,安装路径是:/opt/tensuns
-  5. 脚本运行完成后会有使用提示及自动生成登录密码,**打开浏览器立刻登录TenSunS,开始体验吧!**
-  6. 编辑`docker-compose.yaml`的变量`admin_passwd`的值可以修改登录的密码,修改完成后必须执行`docker-compose up -d`使修改密码生效。
-
-- [`install/docker-compose/consul_install_only.sh`](https://github.com/starsliao/TenSunS/blob/main/install/docker-compose/consul_install_only.sh) 独立的Consul安装脚本
-- [`install/docker-compose/tensuns_install_only.sh`](https://github.com/starsliao/TenSunS/blob/main/install/docker-compose/tensuns_install_only.sh) 独立的TenSunS安装脚本（已经有Consul的用户可以使用这个脚本）
-#### ♨方式三：基于K8S安装
-- [`install/k8s/install.sh`](https://github.com/starsliao/TenSunS/blob/main/install/k8s/install.sh)：
-  1. 运行后需要设置admin用户的密码。
-  2. 脚本执行完成后**只会生成TenSunS的安装yaml文件和Consul的安装yaml文件**，不会做其它操作，需要执行`kubectl apply`命令来完成安装。
-     >TenSunS是无状态的，有一个初始化容器检查consul连接是否成功，所以建议先安装Consul。Consul是StatefulSet，需要先配置好存储（volumeClaimTemplates），默认是华为云自动创建存储的配置例子，请自行参考修改。
-  3. 完成安装后即可使用任意K8S节点IP+31026端口访问，调用的service是tensuns。
-##### 注意
-- 所有安装方式Consul的管理token会自动生成，可以在Consul的配置文件或TenSunS的docker-compose.yaml中查看。
-- 已经部署Consul的用户可以在TenSunS的docker-compose.yaml或者K8S yaml文件的环境变量部分找到:`consul_token`,`consul_url`,并配置上你的Consul信息;环境变量`admin_passwd`是TenSunS登录admin账号的密码。
-- 以上三个环境变量`consul_token`,`consul_url`,`admin_passwd`为**必填**：未设置、或仍是安装脚本里的占位符（`xxxxx-xxxxx-xxxxx`、`x.x.x.x`、`xxxxxxxx`）时，后端容器启动会直接退出并在日志里说明缺少哪一项（`docker logs flask-consul`可查看），不会再使用内置的默认值。
-- 另有若干可选项（缓存时间、云API并发数、跨域白名单、审计日志、HTTP SD 的 token 等），含义见 `install/docker-compose/tensuns_install_only.sh` 生成的配置文件中的注释。
-- **从源码构建的方式配置项略有不同**：必填的两项写在根目录的 `.env` 里（`CONSUL_TOKEN`、`ADMIN_PASSWD`），Consul 的地址不用配置（compose 里自带一个单节点 Consul）。各项含义见 [`.env.example`](.env.example)。
-- **安装使用中遇到问题，以及问题排查，请参考：[FAQ](https://github.com/starsliao/TenSunS/blob/main/docs/FAQ.md)**
+- 后端通过环境变量读取配置。三个必填项 `consul_token`、`consul_url`、`admin_passwd` 未设置、或仍是占位符时，后端容器会启动失败并退出（`docker logs flask-consul` 可查看原因），不会再使用内置的默认值。另有若干可选项（缓存时间、云 API 并发数、跨域白名单、审计日志、HTTP SD 的 token 等），含义见 [`docker-compose.yml`](docker-compose.yml) 里的注释。
+- **安装使用中遇到问题，以及问题排查，请参考 [FAQ](https://github.com/starsliao/TenSunS/blob/main/docs/FAQ.md)。**
 ##### 🎉活动
 - **登录后你可以在`系统设置`中来`自定义登录页`：[欢迎Show出你的登录页](https://github.com/starsliao/TenSunS/issues/75)。**
 - **如果你觉得本项目还不错，[烦请在这里留下脚印](https://github.com/starsliao/TenSunS/issues/74)，简单登记下，也可以分享您的使用经验与实践，感谢支持！**

@@ -149,7 +149,7 @@ class DockerfileInventoryTest(unittest.TestCase):
                    os.path.join(BASE_DIR, 'Dockerfile'),
                    os.path.join(ROOT_DIR, 'vue-consul', 'Dockerfile'),
                    os.path.join(ROOT_DIR, 'README.md')]
-        targets += [os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(ROOT_DIR, 'install')) for f in fs]
+        targets += [os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(ROOT_DIR, 'install-old')) for f in fs]
         for path in targets:
             if not os.path.exists(path):
                 continue
@@ -160,11 +160,15 @@ class DockerfileInventoryTest(unittest.TestCase):
 
 
 class InstallScriptTest(unittest.TestCase):
-    """安装脚本生成的部署配置要能配合当前版本工作。"""
+    """旧版安装脚本（install-old/，v1.2.1 及更早版本使用）生成的部署配置要能配合当前版本工作。
+
+    install 目录已改名为 install-old：当前的安装方式是仓库根目录的 docker-compose.yml（从源码构建）。
+    旧脚本仍留在仓库里给还在用旧版本的用户，所以这里继续检查它们。
+    """
 
     SCRIPTS = {
-        'all': os.path.join(ROOT_DIR, 'install', 'docker-compose', 'all_install.sh'),
-        'tensuns_only': os.path.join(ROOT_DIR, 'install', 'docker-compose', 'tensuns_install_only.sh'),
+        'all': os.path.join(ROOT_DIR, 'install-old', 'docker-compose', 'all_install.sh'),
+        'tensuns_only': os.path.join(ROOT_DIR, 'install-old', 'docker-compose', 'tensuns_install_only.sh'),
     }
 
     def test_required_env_present(self):

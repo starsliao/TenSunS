@@ -12,14 +12,14 @@
 # - 三个服务的名字（consul / flask-consul / nginx-consul）不要改：
 #   前端镜像里的 nginx 配置写死了用 flask-consul 这个名字访问后端，
 #   后端也是用 consul 这个名字访问 Consul，见下面各自的 consul_url。
-#   服务名、容器名、hostname 三者与 install/docker-compose/all_install.sh 保持一致。
-# - 这套服务和 install/ 下的安装脚本用的是相同的容器名，不能同时运行。
+#   服务名、容器名、hostname 三者与旧版安装脚本（install-old/docker-compose/all_install.sh）保持一致，
+#   旧版部署沿用同样的名字，升级时可以直接替换，不需要改后端配置里的 Consul 地址。
 # - 想连接已有的 Consul、不让这里启动 Consul：见文件末尾「使用已有的 Consul」。
 
 services:
 
   consul:
-    # 与 install/docker-compose/all_install.sh 使用的是同一个镜像，Consul 版本保持不变
+    # 与旧版安装脚本（install-old/）使用的是同一个镜像，Consul 版本保持不变
     image: ${CONSUL_IMAGE:-swr.cn-south-1.myhuaweicloud.com/starsl.cn/consul:latest}
     container_name: consul
     hostname: consul

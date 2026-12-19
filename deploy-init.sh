@@ -106,7 +106,7 @@ else
   echo "  ✓ 已生成 $CONFIG_FILE"
 fi
 
-# 配置目录的权限与 install/docker-compose/all_install.sh 保持一致（777）。
+# 配置目录的权限与 install-old/docker-compose/all_install.sh 保持一致（777）。
 # Consul 开启了令牌持久化（enable_token_persistence），运行时要往这个目录写文件；
 # 原安装脚本一直是这样设置的，这里不做改动。
 chmod 777 "$CONFIG_DIR"

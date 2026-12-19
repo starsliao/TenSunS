@@ -2,7 +2,7 @@
 // 把 @@CONSUL_TOKEN@@ 替换成 .env 里的 CONSUL_TOKEN。请勿直接修改生成后的文件，
 // 改了会在下次运行 deploy-init.sh 时被覆盖；要调整配置就改这个模板。
 //
-// 这里的内容与 install/docker-compose/all_install.sh 生成的配置保持一致。
+// 这里的内容与 install-old/docker-compose/all_install.sh 生成的配置保持一致。
 
 log_level = "error"
 data_dir = "/consul/data"
