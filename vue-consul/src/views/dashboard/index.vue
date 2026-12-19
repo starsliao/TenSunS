@@ -9,6 +9,19 @@
         class="dashboard-text">🚀StarsL.cn</el-link>
     </el-badge>
     <el-timeline>
+      <el-timeline-item timestamp="2026/12/19" placement="top">
+        <el-card>
+          <h4>v1.3.0</h4>
+          <p>🚩技术栈升级：前端迁移到 <strong>Vue 3 + Vite + Element Plus</strong>，后端升级到 <strong>Flask 3 + Python 3.14</strong>，改用 gunicorn 提供服务。</p>
+          <p>🚩新增 <strong>Prometheus HTTP SD</strong>（http_sd_configs）：Prometheus 无需直连 Consul，访问 TenSunS 的 <code>/api/sd/...</code> 接口即可自动发现监控目标。各资源的「Prometheus 配置」页可直接生成，也可切换回 Consul SD。<el-link underline="never" type="primary" href="https://github.com/starsliao/TenSunS/blob/main/docs/Prometheus%20HTTP%20SD%E6%9C%8D%E5%8A%A1%E5%8F%91%E7%8E%B0.md" target="_blank">【使用说明】</el-link></p>
+          <p>🚩新增<strong>从源码构建并部署</strong>：仓库根目录的 docker-compose.yml 一条命令构建前后端镜像并启动，基础镜像与 pip 下载源可配置。</p>
+          <p>安全加固：必填配置缺失时后端启动即报错，不再使用内置默认值；新增写接口的审计日志、HTTP SD 接口的可选令牌、跨域白名单；替换了存在漏洞的 xlsx 前端组件。</p>
+          <p>性能优化：Consul 读取与云监控指标接口增加缓存；阿里云 ES、华为云 Kafka 同步时逐个查询的请求改为并发。</p>
+          <p>自建主机 / MySQL / Redis / Kafka / ES 的管理页面合并为公共组件。</p>
+          <p>增加 AWS 部分区域（🙇Thank you <el-link underline="always" type="primary" href="https://github.com/danbus" target="_blank">@danbus</el-link>）</p>
+          <p><strong>升级注意</strong>：从旧版本升级时请先阅读 <el-link underline="always" type="primary" href="https://github.com/starsliao/TenSunS#%E9%83%A8%E7%BD%B2%E8%AF%B4%E6%98%8E" target="_blank">部署说明</el-link>，必填的配置项与旧版本不同。</p>
+        </el-card>
+      </el-timeline-item>
       <el-timeline-item timestamp="2025/09/09" placement="top">
         <el-card>
           <h4>v1.2.1</h4>

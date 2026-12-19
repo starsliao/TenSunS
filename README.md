@@ -23,7 +23,7 @@
 * [💖特别鸣谢](#特别鸣谢)
 
 ## 🦄概述
->**后羿 - TenSunS**(原ConsulManager)是一个使用Flask+Vue开发，基于Consul的WEB运维平台，弥补了Consul官方UI对Services管理的不足；并且基于Consul的服务发现与键值存储：实现了Prometheus自动发现多云厂商各资源信息；基于Blackbox对站点监控的可视化维护；以及对自建与云上资源的优雅管理与展示。
+>**后羿 - TenSunS**(原ConsulManager)是一个使用Flask+Vue3开发，基于Consul的WEB运维平台，弥补了Consul官方UI对Services管理的不足；并且基于Consul的服务发现与键值存储：实现了Prometheus自动发现多云厂商各资源信息；基于Blackbox对站点监控的可视化维护；以及对自建与云上资源的优雅管理与展示。
 
 ## 🌈功能描述
 ### 🎡1. Consul管理(比官方更优雅的Consul Web UI)
@@ -65,7 +65,18 @@
 ---
 
 ## 💾部署说明
-#### 🔨从源码构建并部署（仓库根目录的 docker-compose.yml）
+
+#### ⚠️v1.3.0 起：从旧版本升级前必读
+v1.3.0 把前后端整体升级到了新的技术栈（Vue 3、Flask 3、Python 3.14），**镜像需要重新构建，不能用旧镜像直接升级**。升级前请注意：
+
+1. **必填配置不再有默认值。** 旧版本不配置也能启动（`admin_passwd` 默认是 `123456`，`consul_token` 是一个内置的固定值）；v1.3.0 起 `consul_token`、`consul_url`、`admin_passwd` 三项**必须显式配置**，缺少或仍是占位符时后端容器会启动失败并退出，`docker logs flask-consul` 里会说明缺哪一项。
+2. **升级后需要重新登录一次**：登录凭证的格式变了（有效期仍是 8 小时），升级前已登录的浏览器会被送回登录页，用原来的账号密码登录即可。Consul 里的数据（云账号、同步任务、各类配置）格式没有变化，沿用原来的数据卷，升级后自动可用。
+3. **只提供 x86_64（amd64）**：v1.3.0 不再提供 ARM64 的镜像与安装方式，ARM 机器上暂时请继续使用 v1.2.1。
+4. **两种安装方式的版本可能不一致**，升级前先确认你用的是哪一种：
+   - **从源码构建**（下面第一种方式，仓库根目录的 `docker-compose.yml`）：构建出来的就是当前代码的版本。
+   - **拉取已发布的镜像**（下面第二、三种方式，即 `install/` 目录的脚本）：拉到的是维护者已发布的镜像，是否已有 v1.3.0 以 [Releases](https://github.com/starsliao/TenSunS/releases) 页面为准。
+
+#### 🔨方式一：从源码构建并部署（仓库根目录的 docker-compose.yml）
 适用于已经拿到这份代码、想直接在本机或服务器上跑起来的情况：用仓库里的 Dockerfile 构建前后端镜像，并带一个单节点 Consul。
 ```bash
 git clone https://github.com/starsliao/TenSunS.git && cd TenSunS
@@ -77,9 +88,8 @@ docker compose up -d --build  # 构建镜像并启动；访问 http://<IP>:1026
 - 两个必填项的含义、随机密钥的生成方法、可选配置，都写在 [`.env.example`](.env.example) 里。
 - 连接已有的 Consul、更换端口或镜像，见 [`docker-compose.yml`](docker-compose.yml) 里的注释。
 - ⚠️这套服务与下面 `install/` 目录的安装脚本使用相同的容器名，两者**不要同时运行**。
-#### ♨TenSunS 版本更新只需在`docker-compose.yaml`所在目录执行`docker-compose pull && docker-compose up -d`即可完成更新。
-#### 💥新增基于docker/K8S的一键部署脚本,Consul独立部署脚本,安装脚本统一放置install目录
-##### 基于docker-compose安装
+#### ♨方式二：使用已发布的镜像（docker-compose 一键安装脚本）
+拉取维护者已构建好的镜像启动，不需要在本机构建。**版本更新**只需在 `docker-compose.yaml` 所在目录执行 `docker-compose pull && docker-compose up -d`。
 - [`install/docker-compose/all_install.sh`](https://github.com/starsliao/TenSunS/blob/main/install/docker-compose/all_install.sh)（**推荐**）:
   1. **前提**服务器需要先安装好**docker和docker-compose** (新版docker自带compose指令可以提供docker-compose的功能)
   2. **一键安装**：`curl -s https://starsl.cn/static/img/all_install.sh|sudo bash`
@@ -90,7 +100,7 @@ docker compose up -d --build  # 构建镜像并启动；访问 http://<IP>:1026
 
 - [`install/docker-compose/consul_install_only.sh`](https://github.com/starsliao/TenSunS/blob/main/install/docker-compose/consul_install_only.sh) 独立的Consul安装脚本
 - [`install/docker-compose/tensuns_install_only.sh`](https://github.com/starsliao/TenSunS/blob/main/install/docker-compose/tensuns_install_only.sh) 独立的TenSunS安装脚本（已经有Consul的用户可以使用这个脚本）
-##### 基于K8S安装
+#### ♨方式三：基于K8S安装
 - [`install/k8s/install.sh`](https://github.com/starsliao/TenSunS/blob/main/install/k8s/install.sh)：
   1. 运行后需要设置admin用户的密码。
   2. 脚本执行完成后**只会生成TenSunS的安装yaml文件和Consul的安装yaml文件**，不会做其它操作，需要执行`kubectl apply`命令来完成安装。
@@ -101,12 +111,30 @@ docker compose up -d --build  # 构建镜像并启动；访问 http://<IP>:1026
 - 已经部署Consul的用户可以在TenSunS的docker-compose.yaml或者K8S yaml文件的环境变量部分找到:`consul_token`,`consul_url`,并配置上你的Consul信息;环境变量`admin_passwd`是TenSunS登录admin账号的密码。
 - 以上三个环境变量`consul_token`,`consul_url`,`admin_passwd`为**必填**：未设置、或仍是安装脚本里的占位符（`xxxxx-xxxxx-xxxxx`、`x.x.x.x`、`xxxxxxxx`）时，后端容器启动会直接退出并在日志里说明缺少哪一项（`docker logs flask-consul`可查看），不会再使用内置的默认值。
 - 另有若干可选项（缓存时间、云API并发数、跨域白名单、审计日志、HTTP SD 的 token 等），含义见 `install/docker-compose/tensuns_install_only.sh` 生成的配置文件中的注释。
+- **从源码构建的方式配置项略有不同**：必填的两项写在根目录的 `.env` 里（`CONSUL_TOKEN`、`ADMIN_PASSWD`），Consul 的地址不用配置（compose 里自带一个单节点 Consul）。各项含义见 [`.env.example`](.env.example)。
 - **安装使用中遇到问题，以及问题排查，请参考：[FAQ](https://github.com/starsliao/TenSunS/blob/main/docs/FAQ.md)**
 ##### 🎉活动
 - **登录后你可以在`系统设置`中来`自定义登录页`：[欢迎Show出你的登录页](https://github.com/starsliao/TenSunS/issues/75)。**
 - **如果你觉得本项目还不错，[烦请在这里留下脚印](https://github.com/starsliao/TenSunS/issues/74)，简单登记下，也可以分享您的使用经验与实践，感谢支持！**
 
-## 📌[更新记录](https://github.com/starsliao/TenSunS/releases)
+## 📌更新记录
+完整的历史版本请看 [Releases](https://github.com/starsliao/TenSunS/releases)，或登录后在 Dashboard 页面查看。
+
+### v1.3.0（2026/12/19）
+- 🚩技术栈升级：前端迁移到 **Vue 3 + Vite + Element Plus**，后端升级到 **Flask 3 + Python 3.14**，改用 gunicorn 提供服务。
+- 🚩新增 **Prometheus HTTP SD**（http_sd_configs）：Prometheus 无需直连 Consul，访问 TenSunS 的 `/api/sd/...` 接口即可自动发现监控目标。[使用说明](docs/Prometheus%20HTTP%20SD服务发现.md)
+- 🚩新增从源码构建并部署的方式（仓库根目录的 `docker-compose.yml`）。
+- 安全加固：必填配置不再有默认值；新增写接口审计日志、HTTP SD 接口令牌、跨域白名单；替换了存在漏洞的 xlsx 前端组件。
+- 性能优化：Consul 读取与云监控指标接口增加缓存；阿里云 ES、华为云 Kafka 同步时逐个查询的请求改为并发。
+- 自建主机 / MySQL / Redis / Kafka / ES 的管理页面合并为公共组件。
+- 增加 AWS 部分区域（🙇Thank you [@danbus](https://github.com/danbus)）
+- ⚠️从旧版本升级前请先看上面「部署说明」开头的 **v1.3.0 升级须知**。
+
+### v1.2.1（2025/09/09）
+- 支持腾讯云采集ECS标签；增加阿里云部分区域。
+
+### v1.2.0（2025/01/13）
+- 阿里云 RDS 改用新接口获取基础信息（🙇Thank you [@ZZYhho](https://github.com/ZZYhho)）；修复腾讯云部分版本 Redis、阿里云漏洞库同步失败的问题；增加阿里云/华为云部分区域。
 
 ## 🎨截图预览（[点击查看完整截图](https://github.com/starsliao/TenSunS/tree/main/screenshot#%E6%88%AA%E5%9B%BE)）
 
@@ -144,6 +172,7 @@ docker compose up -d --build  # 构建镜像并启动；访问 http://<IP>:1026
 - #### [应用场景7：使用elasticsearch_exporter监控云ES](https://github.com/starsliao/TenSunS/blob/main/docs/%E4%BD%BF%E7%94%A8elasticsearch_exporter%E7%9B%91%E6%8E%A7%E4%BA%91ES.md)
 - #### [应用场景8：使用node_exporter监控云轻量服务器](https://github.com/starsliao/TenSunS/blob/main/docs/%E4%BD%BF%E7%94%A8node_exporter%E7%9B%91%E6%8E%A7%E4%BA%91%E8%BD%BB%E9%87%8F%E6%9C%8D%E5%8A%A1%E5%99%A8.md)
 - #### [应用场景9：Prometheus HTTP SD 服务发现（http_sd_configs）](https://github.com/starsliao/TenSunS/blob/main/docs/Prometheus%20HTTP%20SD%E6%9C%8D%E5%8A%A1%E5%8F%91%E7%8E%B0.md)
+- #### [本地开发与调试](https://github.com/starsliao/TenSunS/blob/main/docs/%E5%BC%80%E5%8F%91%E6%A8%A1%E5%BC%8F%E8%B0%83%E8%AF%95%E8%AF%B4%E6%98%8E.md)
 
 
 ## 💖特别鸣谢
